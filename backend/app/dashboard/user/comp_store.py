@@ -1,3 +1,5 @@
+﻿import logging
+logger = logging.getLogger(__name__)
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
@@ -227,6 +229,16 @@ def delete_user_complaint(
     )
 
     if not complaint:
+        existing = (
+            db.query(Complaint.id)
+            .filter(Complaint.id == complaint_id)
+            .first()
+        )
+
+        logger.warning(
+            "DELETE_DIAGNOSTIC complaint_exists=%s",
+            existing is not None
+        )
         return False, "Complaint not found"
 
     audit = AuditLog(
@@ -267,6 +279,7 @@ def verify_resolution(
     )
 
     if not complaint:
+
         return False, "Complaint not found"
 
     if not complaint.status:
@@ -448,3 +461,5 @@ def get_resolved_complaints(
         )
         .all()
     )
+
+
