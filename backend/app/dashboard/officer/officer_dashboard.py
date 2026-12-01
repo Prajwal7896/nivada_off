@@ -2,11 +2,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request, Depends, HTTPException , Body
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from backend.app.db.db import get_db
 from backend.app.security.rate_limit import limiter
 from backend.app.db.model import (
     Admin,
+    Assignment,
     Department,
     Country,
     State,
@@ -49,6 +51,17 @@ def get_current_officer(request: Request, db: Session):
         )
 
     return officer
+
+def officer_complaint_access_filter(db: Session, officer_id: int):
+    assignment_subquery = db.query(Assignment.complaint_id).filter(
+        Assignment.admin_id == officer_id
+    )
+
+    return or_(
+        Complaint.assigned_admin_id == officer_id,
+        Complaint.id.in_(assignment_subquery),
+    )
+
 
 @router.get("/officer/dashboard")
 def officer_dashboard(
@@ -140,7 +153,7 @@ def officer_complaints(
             Complaint.category_id == ComplaintCategory.id
         )
         .filter(
-            Complaint.assigned_admin_id == officer.id
+            officer_complaint_access_filter(db, officer.id)
         )
         .order_by(Complaint.timestamp.desc())
         .all()
@@ -190,7 +203,7 @@ def officer_complaint(
         )
         .filter(
             Complaint.id == complaint_id,
-            Complaint.assigned_admin_id == officer.id
+            officer_complaint_access_filter(db, officer.id)
         )
         .first()
     )
@@ -234,7 +247,7 @@ def officer_stats(
     officer = get_current_officer(request, db)
 
     complaints = db.query(Complaint).filter(
-        Complaint.assigned_admin_id == officer.id
+        officer_complaint_access_filter(db, officer.id)
     )
 
     total = complaints.count()
@@ -291,7 +304,7 @@ def update_complaint_status(
 
     complaint = db.query(Complaint).filter(
         Complaint.id == complaint_id,
-        Complaint.assigned_admin_id == officer.id
+        officer_complaint_access_filter(db, officer.id)
     ).first()
 
     if not complaint:
@@ -362,7 +375,7 @@ def officer_complaint_history(
 
     complaint = db.query(Complaint).filter(
         Complaint.id == complaint_id,
-        Complaint.assigned_admin_id == officer.id
+        officer_complaint_access_filter(db, officer.id)
     ).first()
 
     if not complaint:

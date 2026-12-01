@@ -11,6 +11,8 @@ from sqlalchemy import func
 from backend.app.db.db import SessionLocal
 from backend.app.db.model import (
     Complaint,
+    Admin,
+    Assignment,
     ComplaintAIJob,
     ComplaintCategory,
     Department,
@@ -26,7 +28,6 @@ from backend.app.complaint.ai_queue import (
 from backend.app.complaint.complaints import (
     predict_category,
     get_department_name,
-    find_assigned_admin,
 )
 
 POLL_INTERVAL_SECONDS = float(os.getenv("AI_WORKER_POLL_SECONDS", "2"))
@@ -165,39 +166,48 @@ def process_job(job_data: dict) -> bool:
                     f"Department '{department_name}' does not exist"
                 )
 
-            assigned_admin = find_assigned_admin(
-                db=db,
-                department_id=department.id,
-                village_id=village_id,
-                taluka_id=taluka_id,
-                district_id=district_id,
+            matching_officers = (
+                db.query(Admin)
+                .filter(
+                    Admin.role == "officer",
+                    Admin.department_id == department.id,
+                    Admin.village_id == village_id,
+                )
+                .order_by(Admin.id.asc())
+                .all()
+                if village_id is not None
+                else []
+            )
+
+            existing_assignment_ids = {
+                row[0]
+                for row in db.query(Assignment.admin_id)
+                .filter(Assignment.complaint_id == complaint.id)
+                .all()
+            }
+
+            for officer in matching_officers:
+                if officer.id not in existing_assignment_ids:
+                    db.add(
+                        Assignment(
+                            complaint_id=complaint.id,
+                            admin_id=officer.id,
+                            status="assigned",
+                        )
+                    )
+
+            complaint.assigned_admin_id = (
+                matching_officers[0].id if matching_officers else None
             )
 
             logger.info(
-                "AI_ASSIGNMENT complaint=%s department_id=%s department=%s village_id=%s taluka_id=%s district_id=%s officer_id=%s",
-                complaint_id,
+                "AI_ASSIGNMENT complaint=%s department_id=%s village_id=%s officer_ids=%s",
+                complaint.id,
                 department.id,
-                department.name,
                 village_id,
-                taluka_id,
-                district_id,
-                assigned_admin.id if assigned_admin else None,
+                [officer.id for officer in matching_officers],
             )
-            logger.info(
-                "AI_ASSIGNMENT complaint=%s department_id=%s department=%s village_id=%s taluka_id=%s district_id=%s officer_id=%s",
-                complaint_id,
-                department.id,
-                department.name,
-                village_id,
-                taluka_id,
-                district_id,
-                assigned_admin.id if assigned_admin else None,
-            )
-            complaint.category_id = category.id
-            complaint.department_id = department.id
-            complaint.assigned_admin_id = (
-                assigned_admin.id if assigned_admin else None
-            )
+
             complaint.ai_confidence = confidence
             complaint.ai_status = "completed"
 
