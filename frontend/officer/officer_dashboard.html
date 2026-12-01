@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="h-full dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NIVADA — Officer Command Dashboard</title>
+    <title>NIVADA â€” Officer Command Dashboard</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -353,7 +353,7 @@
 
                             <p class="text-xs text-nivada-400">
                                 <span id="card-officer-designation">Officer</span>
-                                •
+                                â€¢
                                 <span id="card-officer-dept">Department</span>
                                 (Emp:
                                 <span id="card-officer-code"
@@ -1313,8 +1313,8 @@ function updateOfficerStats(stats) {
     document.getElementById("kpi-resolved").textContent =
         stats.resolved ?? 0;
 
-    document.getElementById("kpi-duesoon").textContent = "—";
-    document.getElementById("kpi-overdue").textContent = "—";
+    document.getElementById("kpi-duesoon").textContent = "â€”";
+    document.getElementById("kpi-overdue").textContent = "â€”";
 
     document.getElementById("sidebar-complaint-count").textContent =
         stats.total ?? 0;
@@ -1760,9 +1760,10 @@ async function updateComplaintStatus(newStatus, remark = "") {
 
         await loadOfficerDashboard();
         await openComplaintModal(complaintId);
-
-        if (remark.trim()) {
-            alert("Status updated, but the remark was not saved. The current API does not support saving remarks.");
+        if (remark.trim() && data.remark) {
+            alert("Status and remark saved successfully.");
+        } else {
+            alert("Complaint status updated successfully.");
         }
     } catch (error) {
         console.error("Status update error:", error);
@@ -2165,3 +2166,5 @@ setInterval(() => {
 
 </body>
 </html>
+
+
