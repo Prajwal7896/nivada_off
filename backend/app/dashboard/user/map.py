@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, Request, HTTPException
+﻿from fastapi import APIRouter, Depends, Request, HTTPException
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import text, func
 from pathlib import Path
 import json
 
