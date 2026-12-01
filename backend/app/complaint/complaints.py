@@ -213,6 +213,31 @@ def find_assigned_admin(
     taluka_id: int | None,
     district_id: int | None
 ):
+    village_matches = db.query(Admin.id).filter(
+        Admin.role == "officer",
+        Admin.department_id == department_id,
+        Admin.village_id == village_id
+    ).order_by(Admin.id).all() if village_id is not None else []
+
+    taluka_matches = db.query(Admin.id).filter(
+        Admin.role == "officer",
+        Admin.department_id == department_id,
+        Admin.taluka_id == taluka_id
+    ).order_by(Admin.id).all() if taluka_id is not None else []
+
+    district_matches = db.query(Admin.id).filter(
+        Admin.role == "officer",
+        Admin.department_id == department_id,
+        Admin.district_id == district_id
+    ).order_by(Admin.id).all() if district_id is not None else []
+
+    print(
+        "ASSIGNMENT_CANDIDATES",
+        "department=", department_id,
+        "village=", [r[0] for r in village_matches],
+        "taluka=", [r[0] for r in taluka_matches],
+        "district=", [r[0] for r in district_matches]
+    )
     if village_id is not None:
         admin = db.query(Admin).filter(
             Admin.role == "officer",
@@ -527,5 +552,6 @@ def get_prediction_logs(
         }
         for log in logs
     ]
+
 
 
