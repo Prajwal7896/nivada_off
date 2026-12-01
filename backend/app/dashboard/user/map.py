@@ -480,7 +480,7 @@ def get_map_data(
 
     markers = [
         cell for cell in cells.values()
-        if cell["count"] >= 3
+        if cell["count"] >= 1
     ]
 
     boundaries = None
