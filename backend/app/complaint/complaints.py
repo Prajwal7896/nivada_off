@@ -1,4 +1,4 @@
-import os
+﻿import os
 import pickle
 import numpy as np
 import onnxruntime as ort
@@ -243,10 +243,7 @@ def find_assigned_admin(
         if admin:
             return admin
 
-    return db.query(Admin).filter(
-        Admin.role == "officer",
-        Admin.department_id == department_id
-    ).first()
+    return None
 
 
 @router.post("/complaints")
@@ -530,3 +527,5 @@ def get_prediction_logs(
         }
         for log in logs
     ]
+
+
