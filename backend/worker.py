@@ -1,4 +1,5 @@
-﻿import asyncio
+from backend.app.complaint.translator import translate_to_english
+import asyncio
 import logging
 import os
 import time
@@ -90,7 +91,8 @@ def process_job(job_data: dict) -> bool:
             district_id = complaint.district_id
 
         # ONNX inference happens without holding a database transaction.
-        category_name, confidence = predict_category(complaint_text)
+        english_text = translate_to_english(complaint_text)
+        category_name, confidence = predict_category(english_text)
 
         # Save classification and job completion atomically.
         with SessionLocal() as db:
@@ -324,3 +326,4 @@ if __name__ == "__main__":
         asyncio.run(run_worker())
     except KeyboardInterrupt:
         logger.info("Worker stopped by user")
+

@@ -28,3 +28,8 @@ slowapi==0.1.10
 pwdlib[argon2]
 
 alembic
+
+
+requests
+
+requests
