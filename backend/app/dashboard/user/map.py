@@ -114,6 +114,24 @@ def get_geography_location(
         if selected_id is None:
             continue
 
+        location = db.query(model).filter(
+            model.id == selected_id
+        ).first()
+
+        # India navigation must not depend on Maharashtra-only village data.
+        if level == "country" and location and location.name.casefold() == "india":
+            return {
+                "latitude": 22.0,
+                "longitude": 82.5,
+                "bounds": [
+                    [6.5, 68.0],
+                    [37.5, 97.5]
+                ],
+                "zoom": 5,
+                "level": "country",
+                "name": "India"
+            }
+
         result = db.execute(
             text(f"""
                 SELECT
@@ -146,10 +164,6 @@ def get_geography_location(
                 status_code=404,
                 detail=f"{level.title()} geometry not available"
             )
-
-        location = db.query(model).filter(
-            model.id == selected_id
-        ).first()
 
         return {
             "latitude": float(result["latitude"]),
