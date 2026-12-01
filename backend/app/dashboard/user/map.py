@@ -132,6 +132,20 @@ def get_geography_location(
                 "name": "India"
             }
 
+        # Maharashtra navigation must cover the entire state.
+        if level == "state" and location and location.name.casefold() == "maharashtra":
+            return {
+                "latitude": 19.5,
+                "longitude": 76.0,
+                "bounds": [
+                    [15.6, 72.6],
+                    [22.1, 80.9]
+                ],
+                "zoom": 6,
+                "level": "state",
+                "name": "Maharashtra"
+            }
+
         result = db.execute(
             text(f"""
                 SELECT
@@ -147,6 +161,10 @@ def get_geography_location(
                 JOIN states s ON d.state_id = s.id
                 WHERE {filter_column} = :selected_id
                   AND v.geometry IS NOT NULL
+                  AND ST_XMin(Box3D(v.geometry)) >= -180
+                  AND ST_XMax(Box3D(v.geometry)) <= 180
+                  AND ST_YMin(Box3D(v.geometry)) >= -90
+                  AND ST_YMax(Box3D(v.geometry)) <= 90
             """),
             {"selected_id": selected_id}
         ).mappings().first()
@@ -410,6 +428,20 @@ def get_map_data(
             LIMIT 1
         """)
 
+        # Maharashtra navigation must cover the entire state.
+        if level == "state" and location and location.name.casefold() == "maharashtra":
+            return {
+                "latitude": 19.5,
+                "longitude": 76.0,
+                "bounds": [
+                    [15.6, 72.6],
+                    [22.1, 80.9]
+                ],
+                "zoom": 6,
+                "level": "state",
+                "name": "Maharashtra"
+            }
+
         result = db.execute(
             boundary_query,
             {"id": village_id}
@@ -432,6 +464,20 @@ def get_map_data(
             WHERE taluka_id = :id
               AND geometry IS NOT NULL
         """)
+
+        # Maharashtra navigation must cover the entire state.
+        if level == "state" and location and location.name.casefold() == "maharashtra":
+            return {
+                "latitude": 19.5,
+                "longitude": 76.0,
+                "bounds": [
+                    [15.6, 72.6],
+                    [22.1, 80.9]
+                ],
+                "zoom": 6,
+                "level": "state",
+                "name": "Maharashtra"
+            }
 
         result = db.execute(
             boundary_query,
@@ -456,6 +502,20 @@ def get_map_data(
             WHERE t.district_id = :id
               AND v.geometry IS NOT NULL
         """)
+
+        # Maharashtra navigation must cover the entire state.
+        if level == "state" and location and location.name.casefold() == "maharashtra":
+            return {
+                "latitude": 19.5,
+                "longitude": 76.0,
+                "bounds": [
+                    [15.6, 72.6],
+                    [22.1, 80.9]
+                ],
+                "zoom": 6,
+                "level": "state",
+                "name": "Maharashtra"
+            }
 
         result = db.execute(
             boundary_query,
@@ -482,6 +542,20 @@ def get_map_data(
               AND v.geometry IS NOT NULL
         """)
 
+        # Maharashtra navigation must cover the entire state.
+        if level == "state" and location and location.name.casefold() == "maharashtra":
+            return {
+                "latitude": 19.5,
+                "longitude": 76.0,
+                "bounds": [
+                    [15.6, 72.6],
+                    [22.1, 80.9]
+                ],
+                "zoom": 6,
+                "level": "state",
+                "name": "Maharashtra"
+            }
+
         result = db.execute(
             boundary_query,
             {"id": state_id}
@@ -507,6 +581,20 @@ def get_map_data(
             WHERE s.country_id = :id
               AND v.geometry IS NOT NULL
         """)
+
+        # Maharashtra navigation must cover the entire state.
+        if level == "state" and location and location.name.casefold() == "maharashtra":
+            return {
+                "latitude": 19.5,
+                "longitude": 76.0,
+                "bounds": [
+                    [15.6, 72.6],
+                    [22.1, 80.9]
+                ],
+                "zoom": 6,
+                "level": "state",
+                "name": "Maharashtra"
+            }
 
         result = db.execute(
             boundary_query,
