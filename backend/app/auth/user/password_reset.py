@@ -1,10 +1,11 @@
-﻿import os
+import os
 import hmac
 import hashlib
-import smtplib
+import json
+import urllib.request
+import urllib.error
 import logging
 
-from email.message import EmailMessage
 from urllib.parse import quote
 from pathlib import Path
 
@@ -50,27 +51,24 @@ def password_fingerprint(password_hash: str) -> str:
 
 
 def send_reset_email(email: str, token: str):
-    host = os.getenv("SMTP_HOST")
-    port = int(os.getenv("SMTP_PORT", "587"))
-    username = os.getenv("SMTP_USER")
-    password = os.getenv("SMTP_PASSWORD")
-    sender = os.getenv("SMTP_FROM")
+    api_key = os.getenv("RESEND_API_KEY")
+    sender = os.getenv("RESEND_FROM_EMAIL")
     base_url = os.getenv("APP_BASE_URL", "").rstrip("/")
 
-    if not all([host, username, password, sender, base_url]):
-        raise RuntimeError("SMTP or APP_BASE_URL configuration is incomplete")
+    if not all([api_key, sender, base_url]):
+        raise RuntimeError(
+            "Resend or APP_BASE_URL configuration is incomplete"
+        )
 
     reset_url = (
-        f"{base_url}/user/reset-password?token={quote(token)}"
+        f"{base_url}/user/reset-password?token={quote(token, safe='')}"
     )
 
-    message = EmailMessage()
-    message["Subject"] = "NIVADA - Password Reset"
-    message["From"] = sender
-    message["To"] = email
-
-    message.set_content(
-        f"""Hello,
+    payload = {
+        "from": sender,
+        "to": [email],
+        "subject": "NIVADA - Password Reset",
+        "text": f"""Hello,
 
 We received a request to reset your NIVADA account password.
 
@@ -84,15 +82,35 @@ If you did not request this reset, you can safely ignore this email.
 
 NIVADA Support
 """
+    }
+
+    request = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        },
+        method="POST"
     )
 
-    with smtplib.SMTP(host, port, timeout=15) as server:
-        server.ehlo()
-        server.starttls()
-        server.ehlo()
-        server.login(username, password)
-        server.send_message(message)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            if response.status not in (200, 201):
+                raise RuntimeError(
+                    f"Email provider returned HTTP {response.status}"
+                )
 
+    except urllib.error.HTTPError as exc:
+        logger.error("Resend email API returned HTTP %s", exc.code)
+        raise RuntimeError(
+            f"Email provider rejected the request (HTTP {exc.code})"
+        ) from exc
+
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            "Unable to reach the email provider"
+        ) from exc
 
 @router.post("/user/forgot-password")
 @limiter.limit("3/minute")
