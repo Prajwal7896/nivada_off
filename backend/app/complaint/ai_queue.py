@@ -1,7 +1,7 @@
-﻿import logging
-from datetime import datetime, timedelta
+import logging
+from datetime import timedelta
 
-from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from backend.app.db.db import SessionLocal
 from backend.app.db.model import Complaint, ComplaintAIJob
@@ -9,16 +9,17 @@ from backend.app.db.model import Complaint, ComplaintAIJob
 logger = logging.getLogger(__name__)
 
 
-def claim_next_job(stale_after_seconds: int = 300):
+def claim_next_job(stale_after_seconds: int = 300, complaint_id: int | None = None):
     """
     Atomically claim one available job.
     PostgreSQL SKIP LOCKED allows multiple workers safely.
     """
 
-    now = datetime.utcnow()
-    stale_before = now - timedelta(seconds=stale_after_seconds)
-
     with SessionLocal() as db:
+        # Use PostgreSQL's clock for TIMESTAMP WITHOUT TIME ZONE.
+        now = db.query(func.localtimestamp()).scalar()
+        stale_before = now - timedelta(seconds=stale_after_seconds)
+
         # Recover jobs abandoned by crashed workers.
         stale_jobs = (
             db.query(ComplaintAIJob)
@@ -51,13 +52,19 @@ def claim_next_job(stale_after_seconds: int = 300):
         db.flush()
 
         # Claim one due job.
-        job = (
-            db.query(ComplaintAIJob)
-            .filter(
-                ComplaintAIJob.status == "queued",
-                ComplaintAIJob.next_retry_at <= now,
-                ComplaintAIJob.attempts < ComplaintAIJob.max_attempts
+        job_query = db.query(ComplaintAIJob).filter(
+            ComplaintAIJob.status == "queued",
+            ComplaintAIJob.next_retry_at <= now,
+            ComplaintAIJob.attempts < ComplaintAIJob.max_attempts
+        )
+
+        if complaint_id is not None:
+            job_query = job_query.filter(
+                ComplaintAIJob.complaint_id == complaint_id
             )
+
+        job = (
+            job_query
             .order_by(
                 ComplaintAIJob.created_at.asc(),
                 ComplaintAIJob.id.asc()
@@ -106,6 +113,8 @@ def retry_or_fail_job(job_id: int, error: str):
     """
 
     with SessionLocal() as db:
+        # Use the same database clock for retry scheduling.
+        now = db.query(func.localtimestamp()).scalar()
         job = db.get(ComplaintAIJob, job_id)
 
         if job is None:
@@ -143,9 +152,7 @@ def retry_or_fail_job(job_id: int, error: str):
             )
 
             job.status = "queued"
-            job.next_retry_at = (
-                datetime.utcnow() + timedelta(seconds=delay_seconds)
-            )
+            job.next_retry_at = now + timedelta(seconds=delay_seconds)
 
             if complaint:
                 complaint.ai_status = "queued"

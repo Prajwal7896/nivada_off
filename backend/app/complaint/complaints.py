@@ -3,7 +3,7 @@ import pickle
 import numpy as np
 import onnxruntime as ort
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from functools import lru_cache
@@ -15,6 +15,7 @@ from backend.app.db.db import get_db
 from backend.app.db.model import User, Complaint, ComplaintAIJob, ComplaintCategory, Department, Admin, PredictionLog
 
 from backend.app.db.cache import invalidate_complaint_cache_async
+from backend.app.complaint.ai_tasks import process_complaint_ai_job
 
 router = APIRouter(prefix="/api", tags=["Complaints"])
 from huggingface_hub import hf_hub_download
@@ -252,6 +253,7 @@ def find_assigned_admin(
 @limiter.limit("5/minute")
 async def create_complaint(
     request: Request,
+    background_tasks: BackgroundTasks,
     description: str = Form(...),
     address: str = Form(...),
     latitude: float | None = Form(None),
@@ -462,6 +464,9 @@ async def create_complaint(
         raise
 
     await invalidate_complaint_cache_async()
+
+    # Process this complaint's AI job after the response is sent.
+    background_tasks.add_task(process_complaint_ai_job, complaint.id)
 
     return {
         "success": True,
