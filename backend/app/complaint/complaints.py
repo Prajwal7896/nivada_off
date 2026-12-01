@@ -213,60 +213,54 @@ def find_assigned_admin(
     taluka_id: int | None,
     district_id: int | None
 ):
-    village_matches = db.query(Admin.id).filter(
-        Admin.role == "officer",
-        Admin.department_id == department_id,
-        Admin.village_id == village_id
-    ).order_by(Admin.id).all() if village_id is not None else []
+    def choose_least_loaded(location_column, location_id):
+        if location_id is None:
+            return None
 
-    taluka_matches = db.query(Admin.id).filter(
-        Admin.role == "officer",
-        Admin.department_id == department_id,
-        Admin.taluka_id == taluka_id
-    ).order_by(Admin.id).all() if taluka_id is not None else []
-
-    district_matches = db.query(Admin.id).filter(
-        Admin.role == "officer",
-        Admin.department_id == department_id,
-        Admin.district_id == district_id
-    ).order_by(Admin.id).all() if district_id is not None else []
-
-    print(
-        "ASSIGNMENT_CANDIDATES",
-        "department=", department_id,
-        "village=", [r[0] for r in village_matches],
-        "taluka=", [r[0] for r in taluka_matches],
-        "district=", [r[0] for r in district_matches]
-    )
-    if village_id is not None:
-        admin = db.query(Admin).filter(
+        officers = db.query(Admin).filter(
             Admin.role == "officer",
             Admin.department_id == department_id,
-            Admin.village_id == village_id
-        ).first()
+            location_column == location_id
+        ).all()
 
-        if admin:
-            return admin
+        if not officers:
+            return None
 
-    if taluka_id is not None:
-        admin = db.query(Admin).filter(
-            Admin.role == "officer",
-            Admin.department_id == department_id,
-            Admin.taluka_id == taluka_id
-        ).first()
+        workloads = []
 
-        if admin:
-            return admin
+        for officer in officers:
+            active_count = db.query(Complaint.id).filter(
+                Complaint.assigned_admin_id == officer.id,
+                Complaint.status.in_(["pending", "in_progress"])
+            ).count()
 
-    if district_id is not None:
-        admin = db.query(Admin).filter(
-            Admin.role == "officer",
-            Admin.department_id == department_id,
-            Admin.district_id == district_id
-        ).first()
+            workloads.append((active_count, officer.id, officer))
 
-        if admin:
-            return admin
+        workloads.sort(key=lambda item: (item[0], item[1]))
+
+        selected = workloads[0]
+
+        logger.info(
+            "OFFICER_WORKLOAD department_id=%s location_id=%s selected_officer=%s active_complaints=%s",
+            department_id,
+            location_id,
+            selected[1],
+            selected[0]
+        )
+
+        return selected[2]
+
+    admin = choose_least_loaded(Admin.village_id, village_id)
+    if admin:
+        return admin
+
+    admin = choose_least_loaded(Admin.taluka_id, taluka_id)
+    if admin:
+        return admin
+
+    admin = choose_least_loaded(Admin.district_id, district_id)
+    if admin:
+        return admin
 
     return None
 
@@ -552,6 +546,4 @@ def get_prediction_logs(
         }
         for log in logs
     ]
-
-
 
