@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Report a Civic Issue â€” NIVADA AI Platform</title>
+    <title>Report a Civic Issue &#8212; NIVADA AI Platform</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -201,7 +201,33 @@
                     <p class="text-xs text-slate-400 pl-8">Example: A large pothole has developed near the main road and creates a safety risk for vehicles.</p>
                     
                     <div class="pt-1">
-                        <textarea id="descriptionInput" name="description" rows="5" maxlength="2000" required
+                        <div class="flex flex-wrap items-center gap-3 mb-3">
+    <select
+        id="speechLanguage"
+        class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm"
+        aria-label="Voice input language">
+        <option value="mr-IN">Marathi</option>
+        <option value="hi-IN">Hindi</option>
+        <option value="en-IN">English</option>
+    </select>
+
+    <button
+        type="button"
+        id="voiceBtn"
+        onclick="toggleVoiceInput()"
+        class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition-all">
+        <i class="fa-solid fa-microphone mr-2"></i>
+        Start Voice Typing
+    </button>
+
+    <span
+        id="voiceStatus"
+        class="text-xs text-slate-400"
+        aria-live="polite">
+        Select a language and tap the microphone
+    </span>
+</div>
+<textarea id="descriptionInput" name="description" rows="5" maxlength="2000" required
                             oninput="validateDescription(this.value)"
                             class="w-full p-4 rounded-2xl bg-slate-900/90 border border-slate-700 text-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all placeholder:text-slate-600 resize-y"
                             placeholder="Describe the civic issue in detail..."></textarea>
@@ -255,7 +281,7 @@
                                     <div>
                                         <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold block">Location Selected</span>
                                         <p id="confirmedAddressText" class="text-sm font-medium text-white mt-0.5">Akurdi, Pune, Maharashtra</p>
-                                        <p id="coordinatesText" class="text-xs text-slate-500 font-mono mt-1">Latitude: 18.6512Â° N, Longitude: 73.7684Â° E</p>
+                                        <p id="coordinatesText" class="text-xs text-slate-500 font-mono mt-1">Latitude: 18.6512&#176; N, Longitude: 73.7684&#176; E</p>
                                     </div>
                                 </div>
                                 <span class="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">GPS Verified</span>
@@ -374,6 +400,10 @@
         };
 
         let submittedComplaint = null;
+let speechRecognition = null;
+let isVoiceListening = false;
+let voiceLastError = "";
+
 
                 
         let csrfToken = null;
@@ -454,7 +484,143 @@
         }
 
 
-        function validateDescription(value) {
+        async function toggleVoiceInput() {
+    const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const button = document.getElementById("voiceBtn");
+    const status = document.getElementById("voiceStatus");
+    const language = document.getElementById("speechLanguage");
+
+    if (!SpeechRecognition) {
+        status.textContent = "Voice typing is not supported. Use Chrome or Edge.";
+        return;
+    }
+
+    if (isVoiceListening && speechRecognition) {
+        speechRecognition.stop();
+        return;
+    }
+
+    voiceLastError = "";
+    status.textContent = "Checking microphone access...";
+
+    let microphoneStream = null;
+
+    try {
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+            throw new Error("Microphone API unavailable");
+        }
+
+        microphoneStream = await navigator.mediaDevices.getUserMedia({
+            audio: true
+        });
+
+        microphoneStream.getTracks().forEach(track => track.stop());
+        microphoneStream = null;
+
+        speechRecognition = new SpeechRecognition();
+        speechRecognition.lang = language.value;
+        speechRecognition.continuous = true;
+        speechRecognition.interimResults = true;
+
+        speechRecognition.onstart = () => {
+            isVoiceListening = true;
+            language.disabled = true;
+
+            button.innerHTML =
+                '<i class="fa-solid fa-stop mr-2"></i>Stop Voice Typing';
+
+            button.classList.remove("bg-sky-600", "hover:bg-sky-500");
+            button.classList.add("bg-rose-600", "hover:bg-rose-500");
+
+            status.textContent = "Listening... Speak now.";
+        };
+
+        speechRecognition.onresult = (event) => {
+            let finalTranscript = "";
+
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                if (event.results[i].isFinal) {
+                    finalTranscript += event.results[i][0].transcript;
+                }
+            }
+
+            if (!finalTranscript.trim()) return;
+
+            const textarea = document.getElementById("descriptionInput");
+            const remainingCharacters = 2000 - textarea.value.length;
+
+            if (remainingCharacters <= 0) {
+                status.textContent = "Character limit reached (2000).";
+                speechRecognition.stop();
+                return;
+            }
+
+            const separator = textarea.value.trim() ? " " : "";
+            textarea.value +=
+                (separator + finalTranscript.trim()).slice(0, remainingCharacters);
+
+            validateDescription(textarea.value);
+            status.textContent = "Speech added to complaint.";
+        };
+
+        speechRecognition.onerror = (event) => {
+            const messages = {
+                "not-allowed":
+                    "Microphone access passed, but Chrome blocked speech recognition. Check Chrome speech service or try Edge.",
+                "service-not-allowed":
+                    "The browser speech-recognition service is blocked.",
+                "no-speech":
+                    "No speech detected. Please try again.",
+                "network":
+                    "Speech recognition network error. Check your internet connection.",
+                "audio-capture":
+                    "Microphone unavailable. Check your input device.",
+                "language-not-supported":
+                    "The selected language is not supported."
+            };
+
+            voiceLastError =
+                messages[event.error] ||
+                "Voice recognition error: " + event.error;
+
+            status.textContent = voiceLastError;
+        };
+
+        speechRecognition.onend = () => {
+            isVoiceListening = false;
+            language.disabled = false;
+
+            button.innerHTML =
+                '<i class="fa-solid fa-microphone mr-2"></i>Start Voice Typing';
+
+            button.classList.remove("bg-rose-600", "hover:bg-rose-500");
+            button.classList.add("bg-sky-600", "hover:bg-sky-500");
+
+            status.textContent = voiceLastError || "Voice input stopped.";
+        };
+
+        speechRecognition.start();
+
+    } catch (error) {
+        console.error("Voice input initialization failed:", error);
+
+        if (microphoneStream) {
+            microphoneStream.getTracks().forEach(track => track.stop());
+        }
+
+        status.textContent =
+            "Microphone error [" + (error.name || "UnknownError") +
+            "]: " + (error.message || "No additional details");
+
+        console.error("Microphone error name:", error.name);
+        console.error("Microphone error details:", error.message);
+    }
+}
+
+function validateDescription(value) {
             const trimmed = value.trim();
 
             complaintState.description = trimmed;
@@ -618,7 +784,7 @@
                 document.getElementById(
                     "coordinatesText"
                 ).textContent =
-                    `Latitude: ${complaintState.latitude.toFixed(6)}Â° N, Longitude: ${complaintState.longitude.toFixed(6)}Â° E`;
+                    `Latitude: ${complaintState.latitude.toFixed(6)}\u00B0 N, Longitude: ${complaintState.longitude.toFixed(6)}\u00B0 E`;
             }
         }
 
@@ -680,7 +846,7 @@
                     document.getElementById(
                         "coordinatesText"
                     ).textContent =
-                        `Latitude: ${lat.toFixed(6)}Â° N, Longitude: ${lng.toFixed(6)}Â° E`;
+                        `Latitude: ${lat.toFixed(6)}\u00B0 N, Longitude: ${lng.toFixed(6)}\u00B0 E`;
 
                     btnText.textContent =
                         "Use My Current Location";
@@ -1171,3 +1337,5 @@
     </script>
 </body>
 </html>
+
+
