@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -963,6 +963,13 @@
                     return;
                 }
 
+                if (response.status === 404) {
+                    closeDeleteModal();
+                    showToast("Complaint is no longer available. Refreshing list.", "error");
+                    await fetchUserComplaints();
+                    return;
+                }
+
                 if (!response.ok) {
                     const error = await response.json();
                     throw new Error(error.detail || "Failed to delete complaint");
@@ -1359,3 +1366,5 @@
     </script>
 </body>
 </html>
+
+
