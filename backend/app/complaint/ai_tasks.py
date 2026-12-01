@@ -1,5 +1,6 @@
-import asyncio
-import logging
+﻿import logging
+
+from starlette.concurrency import run_in_threadpool
 
 from backend.app.complaint.ai_queue import claim_next_job
 from backend.app.db.cache import invalidate_complaint_cache_async
@@ -7,17 +8,19 @@ from backend.app.db.cache import invalidate_complaint_cache_async
 logger = logging.getLogger(__name__)
 
 
-def process_complaint_ai_job(complaint_id: int) -> None:
+async def process_complaint_ai_job(complaint_id: int) -> None:
     """
-    Process only the AI job belonging to the newly submitted complaint.
-    This is a one-shot FastAPI background task, not a permanent worker.
+    Process one complaint using FastAPI's event loop and a thread-pool
+    for synchronous AI/database work.
     """
     try:
-        # Lazy import avoids a circular import: worker.py imports
-        # prediction helpers from complaints.py.
         from backend.worker import process_job
 
-        job = claim_next_job(complaint_id=complaint_id)
+        job = await run_in_threadpool(
+            claim_next_job,
+            complaint_id=complaint_id
+        )
+
         if job is None:
             logger.info(
                 "No due AI job found for complaint %s",
@@ -25,12 +28,11 @@ def process_complaint_ai_job(complaint_id: int) -> None:
             )
             return
 
-        success = process_job(job)
+        success = await run_in_threadpool(process_job, job)
 
         if not success:
             logger.warning(
-                "AI processing attempt failed for complaint %s; "
-                "the existing queue retry policy will handle it",
+                "AI processing attempt failed for complaint %s",
                 complaint_id
             )
 
@@ -42,9 +44,7 @@ def process_complaint_ai_job(complaint_id: int) -> None:
 
     finally:
         try:
-            # This callback is synchronous and runs in FastAPI's
-            # background thread, so asyncio.run() is safe here.
-            asyncio.run(invalidate_complaint_cache_async())
+            await invalidate_complaint_cache_async()
         except Exception:
             logger.exception(
                 "Could not invalidate complaint cache after AI processing"
