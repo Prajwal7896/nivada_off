@@ -41,15 +41,6 @@ router = APIRouter(tags=["Security"])
 
 @router.get("/api/csrf-token")
 def get_csrf_token(request: Request):
-    user_id = request.session.get("user_id")
-    officer_id = request.session.get("admin_id")
-
-    if not user_id and not officer_id:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required"
-        )
-
     return {
         "csrf_token": get_or_create_csrf_token(request)
     }

@@ -614,8 +614,27 @@
             formData.append('email', email);
 
             try {
+                const csrfResponse = await fetch('/api/csrf-token', {
+                    method: 'GET',
+                    credentials: 'same-origin'
+                });
+
+                if (!csrfResponse.ok) {
+                    throw new Error('Unable to initialize secure request. Please refresh and try again.');
+                }
+
+                const csrfData = await csrfResponse.json();
+
+                if (!csrfData.csrf_token) {
+                    throw new Error('Security token unavailable. Please refresh and try again.');
+                }
+
                 const response = await fetch('/user/forgot-password', {
                     method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRF-Token': csrfData.csrf_token
+                    },
                     body: formData
                 });
 
