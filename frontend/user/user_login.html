@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NIVADA — Citizen Login & Authentication</title>
+    <title>NIVADA - Citizen Login & Authentication</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -600,16 +600,53 @@
         }
 
 
-        function handleForgotPassword(event) {
-
+        async function handleForgotPassword(event) {
             event.preventDefault();
 
-            showError(
-                'Password reset is not available yet. Please contact NIVADA support.'
-            );
+            const email = document.getElementById('email').value.trim();
+
+            if (!email) {
+                showError('Please enter your email address first.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('email', email);
+
+            try {
+                const response = await fetch('/user/forgot-password', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showError(data.detail || 'Unable to process your request. Please try again.');
+                    return;
+                }
+
+                const errorBox = document.getElementById('error-box');
+                const errorMessage = document.getElementById('error-message');
+                const errorIcon = errorBox.querySelector('i');
+
+                errorMessage.textContent = data.message ||
+                    'If an account exists for this email, a password reset link has been sent.';
+
+                errorBox.className =
+                    'mb-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs sm:text-sm flex items-start gap-3';
+
+                if (errorIcon) {
+                    errorIcon.className = 'fa-solid fa-circle-check text-emerald-400 mt-0.5';
+                }
+
+                errorBox.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Forgot password error:', error);
+                showError('Cannot connect to NIVADA backend. Please try again.');
+            }
         }
-
-
         function shakeCard() {
 
             const cardContainer =
@@ -795,3 +832,4 @@
 
 </body>
 </html>
+

@@ -10,6 +10,7 @@ import os
 from backend.app.auth.choose import router as choose_router
 from backend.app.auth.user.user_login import router as user_login_router
 from backend.app.auth.user.user_registration import router as user_registration_router
+from backend.app.auth.user.password_reset import router as password_reset_router
 from backend.app.auth.officer.offiice_registration import router as officer_registration_router
 from backend.app.auth.officer.officer_login import router as officer_login_router
 
@@ -227,6 +228,7 @@ app.include_router(choose_router)
 
 app.include_router(user_login_router)
 app.include_router(user_registration_router)
+app.include_router(password_reset_router)
 
 app.include_router(geography_router)
 app.include_router(complaints_router)
@@ -268,3 +270,4 @@ if __name__ == "__main__":
         host="127.0.0.1",
         port=8000
     )
+
