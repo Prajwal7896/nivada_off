@@ -173,6 +173,26 @@ def process_job(job_data: dict) -> bool:
                 district_id=district_id,
             )
 
+            logger.info(
+                "AI_ASSIGNMENT complaint=%s department_id=%s department=%s village_id=%s taluka_id=%s district_id=%s officer_id=%s",
+                complaint_id,
+                department.id,
+                department.name,
+                village_id,
+                taluka_id,
+                district_id,
+                assigned_admin.id if assigned_admin else None,
+            )
+            logger.info(
+                "AI_ASSIGNMENT complaint=%s department_id=%s department=%s village_id=%s taluka_id=%s district_id=%s officer_id=%s",
+                complaint_id,
+                department.id,
+                department.name,
+                village_id,
+                taluka_id,
+                district_id,
+                assigned_admin.id if assigned_admin else None,
+            )
             complaint.category_id = category.id
             complaint.department_id = department.id
             complaint.assigned_admin_id = (
@@ -326,4 +346,6 @@ if __name__ == "__main__":
         asyncio.run(run_worker())
     except KeyboardInterrupt:
         logger.info("Worker stopped by user")
+
+
 
