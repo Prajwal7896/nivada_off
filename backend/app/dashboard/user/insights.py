@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+﻿from datetime import datetime, timedelta
 from typing import Optional
 from pathlib import Path
 import csv, io
@@ -165,7 +165,22 @@ def get_insights(request: Request, country_id: Optional[int] = None, state_id: O
     base_query = apply_complaint_filters(db.query(Complaint), country_id, state_id, district_id, taluka_id, village_id, category_id, None, status, priority, days)
     current_time = datetime.utcnow()
     
-    category_rows = base_query.outerjoin(ComplaintCategory, Complaint.category_id == ComplaintCategory.id).with_entities(ComplaintCategory.id, func.coalesce(ComplaintCategory.name, "Processing"), func.count(Complaint.id)).group_by(ComplaintCategory.id, ComplaintCategory.name).order_by(func.count(Complaint.id).desc()).all()
+    category_name_expression = func.coalesce(
+        ComplaintCategory.name, "Processing"
+    ).label("category_name")
+
+    category_rows = base_query.outerjoin(
+        ComplaintCategory,
+        Complaint.category_id == ComplaintCategory.id
+    ).with_entities(
+        ComplaintCategory.id,
+        category_name_expression,
+        func.count(Complaint.id)
+    ).group_by(
+        ComplaintCategory.id, "category_name"
+    ).order_by(
+        func.count(Complaint.id).desc()
+    ).all()
     category_distribution = [{"id": r[0], "name": r[1], "count": r[2]} for r in category_rows]
 
     summary_row = base_query.with_entities(
@@ -199,18 +214,41 @@ def get_insights(request: Request, country_id: Optional[int] = None, state_id: O
         "rejected": rejected
     }
 
+    priority_expression = func.coalesce(
+        func.lower(Complaint.priority), "unknown"
+    ).label("priority_name")
+
     priority_rows = base_query.with_entities(
-        func.coalesce(func.lower(Complaint.priority), "unknown"),
+        priority_expression,
         func.count(Complaint.id)
     ).group_by(
-        func.coalesce(func.lower(Complaint.priority), "unknown")
+        priority_expression
     ).all()
 
     priority_distribution = {"high": 0, "medium": 0, "low": 0}
     for priority_name, count in priority_rows:
         priority_distribution[priority_name] = int(count)
 
-    department_rows = apply_complaint_filters(db.query(Complaint), country_id, state_id, district_id, taluka_id, village_id, category_id, department_id, status, priority, days).outerjoin(Department, Complaint.department_id == Department.id).with_entities(Department.id, func.coalesce(Department.name, "Processing"), func.count(Complaint.id)).group_by(Department.id, Department.name).order_by(func.count(Complaint.id).desc()).all()
+    department_name_expression = func.coalesce(
+        Department.name, "Processing"
+    ).label("department_name")
+
+    department_rows = apply_complaint_filters(
+        db.query(Complaint),
+        country_id, state_id, district_id, taluka_id, village_id,
+        category_id, department_id, status, priority, days
+    ).outerjoin(
+        Department,
+        Complaint.department_id == Department.id
+    ).with_entities(
+        Department.id,
+        department_name_expression,
+        func.count(Complaint.id)
+    ).group_by(
+        Department.id, "department_name"
+    ).order_by(
+        func.count(Complaint.id).desc()
+    ).all()
     department_distribution = [{"id": r[0], "name": r[1], "count": r[2]} for r in department_rows]
 
     trend_rows = base_query.with_entities(func.date_trunc("day", Complaint.timestamp).label("date"), func.count(Complaint.id)).group_by("date").order_by("date").all()
@@ -224,9 +262,7 @@ def get_insights(request: Request, country_id: Optional[int] = None, state_id: O
         func.lower(func.coalesce(Complaint.priority, "")).label("priority"),
         func.count(Complaint.id).label("count")
     ).group_by(
-        func.coalesce(ComplaintCategory.name, "Unknown"),
-        func.lower(func.coalesce(Complaint.status, "")),
-        func.lower(func.coalesce(Complaint.priority, ""))
+        "category", "status", "priority"
     ).all()
 
     category_status, category_priority = {}, {}
@@ -274,7 +310,7 @@ def get_insights(request: Request, country_id: Optional[int] = None, state_id: O
         Complaint.timestamp.isnot(None),
         Complaint.updated_at.isnot(None)
     ).with_entities(
-        func.coalesce(ComplaintCategory.name, "Unknown"),
+        func.coalesce(ComplaintCategory.name, "Unknown").label("category_name"),
         func.avg(
             func.greatest(
                 0,
@@ -283,9 +319,7 @@ def get_insights(request: Request, country_id: Optional[int] = None, state_id: O
                 ) / 86400.0
             )
         )
-    ).group_by(
-        func.coalesce(ComplaintCategory.name, "Unknown")
-    ).all()
+    ).group_by("category_name").all()
 
     resolution_time = [
         {"category": category, "days": round(float(avg_days or 0), 2)}
@@ -338,11 +372,7 @@ def get_insights(request: Request, country_id: Optional[int] = None, state_id: O
         ComplaintCategory,
         Complaint.category_id == ComplaintCategory.id
     ).with_entities(
-        func.coalesce(ComplaintCategory.name, "Unknown"),
-        func.count(Complaint.id)
-    ).group_by(
-        func.coalesce(ComplaintCategory.name, "Unknown")
-    ).all()
+        func.coalesce(ComplaintCategory.name, "Unknown").label("category_name"), func.count(Complaint.id)).group_by("category_name").all()
 
     prev_counts = {category: int(count) for category, count in previous_rows}
     curr_counts = {
@@ -531,7 +561,24 @@ def category_status_matrix(request: Request, country_id: Optional[int] = None, s
         country_id, state_id, district_id, taluka_id, village_id,
         days=days
     )
-    rows = apply_complaint_filters(db.query(Complaint), country_id, state_id, district_id, taluka_id, village_id, days=days).outerjoin(ComplaintCategory, Complaint.category_id == ComplaintCategory.id).with_entities(func.coalesce(ComplaintCategory.name, "Processing"), Complaint.status, func.count(Complaint.id)).group_by(ComplaintCategory.name, Complaint.status).all()
+    category_name_expression = func.coalesce(
+        ComplaintCategory.name, "Processing"
+    ).label("category_name")
+
+    rows = apply_complaint_filters(
+        db.query(Complaint),
+        country_id, state_id, district_id, taluka_id, village_id,
+        days=days
+    ).outerjoin(
+        ComplaintCategory,
+        Complaint.category_id == ComplaintCategory.id
+    ).with_entities(
+        category_name_expression,
+        Complaint.status,
+        func.count(Complaint.id)
+    ).group_by(
+        "category_name", Complaint.status
+    ).all()
     result = {}
     for category, status, count in rows:
         result.setdefault(category, {"pending": 0, "in_progress": 0, "resolved": 0, "rejected": 0})
@@ -591,3 +638,10 @@ def export_insights(request: Request, country_id: Optional[int] = None, state_id
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=nivada_aggregated_insights.csv"}
     )
+
+
+
+
+
+
+
