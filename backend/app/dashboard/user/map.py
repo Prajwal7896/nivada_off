@@ -102,169 +102,71 @@ def get_geography_location(
     db: Session = Depends(get_db),
     user_id: int = Depends(get_current_user)
 ):
-    if village_id is not None:
-        village = db.query(Village).filter(Village.id == village_id).first()
+    selections = [
+        (village_id, "v.id", Village, "village", 13),
+        (taluka_id, "v.taluka_id", Taluka, "taluka", 11),
+        (district_id, "t.district_id", District, "district", 10),
+        (state_id, "d.state_id", State, "state", 7),
+        (country_id, "s.country_id", Country, "country", 5),
+    ]
 
-        if not village:
-            raise HTTPException(status_code=404, detail="Village not found")
+    for selected_id, filter_column, model, level, zoom in selections:
+        if selected_id is None:
+            continue
 
         result = db.execute(
-            text("""
+            text(f"""
                 SELECT
-                    ST_Y(ST_Centroid(geometry)) AS latitude,
-                    ST_X(ST_Centroid(geometry)) AS longitude
-                FROM villages
-                WHERE id = :id
-                  AND geometry IS NOT NULL
-            """),
-            {"id": village_id}
-        ).mappings().first()
-
-        if not result or result["latitude"] is None or result["longitude"] is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Village geometry not available"
-            )
-
-        return {
-            "latitude": float(result["latitude"]),
-            "longitude": float(result["longitude"]),
-            "zoom": 13,
-            "level": "village",
-            "name": village.name
-        }
-
-    if taluka_id is not None:
-        result = db.execute(
-            text("""
-                SELECT
-                    ST_Y(ST_Centroid(ST_Union(geometry))) AS latitude,
-                    ST_X(ST_Centroid(ST_Union(geometry))) AS longitude
-                FROM villages
-                WHERE taluka_id = :id
-                  AND geometry IS NOT NULL
-            """),
-            {"id": taluka_id}
-        ).mappings().first()
-
-        if not result or result["latitude"] is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Taluka geometry not available"
-            )
-
-        taluka = db.query(Taluka).filter(Taluka.id == taluka_id).first()
-
-        return {
-            "latitude": float(result["latitude"]),
-            "longitude": float(result["longitude"]),
-            "zoom": 11,
-            "level": "taluka",
-            "name": taluka.name if taluka else ""
-        }
-
-    if district_id is not None:
-        result = db.execute(
-            text("""
-                SELECT
-                    ST_Y(ST_Centroid(ST_Union(v.geometry))) AS latitude,
-                    ST_X(ST_Centroid(ST_Union(v.geometry))) AS longitude
-                FROM villages v
-                JOIN talukas t ON v.taluka_id = t.id
-                WHERE t.district_id = :id
-                  AND v.geometry IS NOT NULL
-            """),
-            {"id": district_id}
-        ).mappings().first()
-
-        if not result or result["latitude"] is None:
-            raise HTTPException(
-                status_code=404,
-                detail="District geometry not available"
-            )
-
-        district = db.query(District).filter(
-            District.id == district_id
-        ).first()
-
-        return {
-            "latitude": float(result["latitude"]),
-            "longitude": float(result["longitude"]),
-            "zoom": 10,
-            "level": "district",
-            "name": district.name if district else ""
-        }
-
-    if state_id is not None:
-        result = db.execute(
-            text("""
-                SELECT
-                    ST_Y(ST_Centroid(ST_Union(v.geometry))) AS latitude,
-                    ST_X(ST_Centroid(ST_Union(v.geometry))) AS longitude
-                FROM villages v
-                JOIN talukas t ON v.taluka_id = t.id
-                JOIN districts d ON t.district_id = d.id
-                WHERE d.state_id = :id
-                  AND v.geometry IS NOT NULL
-            """),
-            {"id": state_id}
-        ).mappings().first()
-
-        if not result or result["latitude"] is None:
-            raise HTTPException(
-                status_code=404,
-                detail="State geometry not available"
-            )
-
-        state = db.query(State).filter(
-            State.id == state_id
-        ).first()
-
-        return {
-            "latitude": float(result["latitude"]),
-            "longitude": float(result["longitude"]),
-            "zoom": 7,
-            "level": "state",
-            "name": state.name if state else ""
-        }
-
-    if country_id is not None:
-        result = db.execute(
-            text("""
-                SELECT
-                    ST_Y(ST_Centroid(ST_Union(v.geometry))) AS latitude,
-                    ST_X(ST_Centroid(ST_Union(v.geometry))) AS longitude
+                    ST_Y(ST_Centroid(ST_Collect(v.geometry))) AS latitude,
+                    ST_X(ST_Centroid(ST_Collect(v.geometry))) AS longitude,
+                    ST_YMin(ST_Extent(v.geometry)) AS south,
+                    ST_XMin(ST_Extent(v.geometry)) AS west,
+                    ST_YMax(ST_Extent(v.geometry)) AS north,
+                    ST_XMax(ST_Extent(v.geometry)) AS east
                 FROM villages v
                 JOIN talukas t ON v.taluka_id = t.id
                 JOIN districts d ON t.district_id = d.id
                 JOIN states s ON d.state_id = s.id
-                WHERE s.country_id = :id
+                WHERE {filter_column} = :selected_id
                   AND v.geometry IS NOT NULL
             """),
-            {"id": country_id}
+            {"selected_id": selected_id}
         ).mappings().first()
 
-        if not result or result["latitude"] is None:
+        if (
+            not result
+            or result["latitude"] is None
+            or result["longitude"] is None
+            or result["south"] is None
+            or result["west"] is None
+            or result["north"] is None
+            or result["east"] is None
+        ):
             raise HTTPException(
                 status_code=404,
-                detail="Country geometry not available"
+                detail=f"{level.title()} geometry not available"
             )
 
-        country = db.query(Country).filter(
-            Country.id == country_id
+        location = db.query(model).filter(
+            model.id == selected_id
         ).first()
 
         return {
             "latitude": float(result["latitude"]),
             "longitude": float(result["longitude"]),
-            "zoom": 5,
-            "level": "country",
-            "name": country.name if country else ""
+            "bounds": [
+                [float(result["south"]), float(result["west"])],
+                [float(result["north"]), float(result["east"])]
+            ],
+            "zoom": zoom,
+            "level": level,
+            "name": location.name if location else ""
         }
 
     return {
         "latitude": 20.5937,
         "longitude": 78.9629,
+        "bounds": None,
         "zoom": 5,
         "level": "world",
         "name": "All Locations"

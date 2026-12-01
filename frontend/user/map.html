@@ -131,7 +131,7 @@
     </div>
 </main>
 <script>
-let map = null, clusterGroup = null, heatLayer = null, boundLayer = null, visMode = "markers", requestVersion = 0;
+let map = null, clusterGroup = null, heatLayer = null, boundLayer = null, visMode = "markers", requestVersion = 0, navigationRequestVersion = 0;
 const app = { village: "", complaints: [], boundaries: null };
 document.addEventListener("DOMContentLoaded", initializeApp);
 async function initializeApp() {
@@ -429,7 +429,11 @@ function populateDynamicFilter(id, items, defaultText) {
     });
 }
 async function navigateToSelection() {
+    const currentNavigation = ++navigationRequestVersion;
+
     try {
+        if (!map) return;
+
         const villageId = document.getElementById("filter-village")?.value;
         const talukaId = document.getElementById("filter-taluka")?.value;
         const districtId = document.getElementById("filter-district")?.value;
@@ -449,25 +453,51 @@ async function navigateToSelection() {
         } else if (countryId) {
             url += `?country_id=${encodeURIComponent(countryId)}`;
         } else {
-            map.setView([20.5937, 78.9629], 5, { animate: true });
+            map.flyTo([20.5937, 78.9629], 5, {
+                animate: true,
+                duration: 1.5
+            });
             return;
         }
 
         const data = await apiGet(url);
 
+        // Ignore responses from previous selections.
+        if (currentNavigation !== navigationRequestVersion) return;
+
+        const bounds = data.bounds;
+
+        if (
+            Array.isArray(bounds) &&
+            bounds.length === 2 &&
+            bounds.every(point =>
+                Array.isArray(point) &&
+                point.length === 2 &&
+                point.every(Number.isFinite)
+            )
+        ) {
+            map.flyToBounds(bounds, {
+                padding: [35, 35],
+                maxZoom: Number(data.zoom || 13),
+                animate: true,
+                duration: 1.5
+            });
+            return;
+        }
+
         const lat = Number(data.latitude);
         const lng = Number(data.longitude);
-        const zoom = Number(data.zoom || 6);
 
         if (Number.isFinite(lat) && Number.isFinite(lng)) {
-            map.flyTo([lat, lng], zoom, {
+            map.flyTo([lat, lng], Number(data.zoom || 6), {
                 animate: true,
                 duration: 1.5
             });
         }
-
     } catch (error) {
-        console.error("Map navigation error:", error);
+        if (currentNavigation === navigationRequestVersion) {
+            console.error("Map navigation error:", error);
+        }
     }
 }
 async function loadMapData() {
