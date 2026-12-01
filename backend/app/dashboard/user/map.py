@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, Depends, Request, HTTPException
+from fastapi import APIRouter, Depends, Request, HTTPException
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import text, func
@@ -719,7 +719,7 @@ def get_insights(
         func.coalesce(ComplaintCategory.name, "Unknown"),
         func.count(Complaint.id).label("count")
     ).group_by(
-        func.coalesce(ComplaintCategory.name, "Unknown")
+        ComplaintCategory.name
     ).order_by(
         func.count(Complaint.id).desc()
     ).all()
@@ -742,3 +742,4 @@ def get_insights(
         "resolved": resolved,
         "category_distribution": category_distribution
     }
+
