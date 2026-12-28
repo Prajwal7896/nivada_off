@@ -5,6 +5,7 @@ from sqlalchemy import desc
 
 from backend.app.db.model import (
     Complaint,
+    ComplaintAIJob,
     ComplaintCategory,
     Department,
     Country,
@@ -15,10 +16,38 @@ from backend.app.db.model import (
     Notification,
     CitizenVerification,
     ComplaintHistory,
-    AuditLog
+    AuditLog,
+    HealthcarePrediction
 )
 
 
+
+
+def _healthcare_status_map(db: Session, complaint_ids: list[int]):
+    if not complaint_ids:
+        return {}
+
+    rows = (
+        db.query(HealthcarePrediction)
+        .filter(HealthcarePrediction.complaint_id.in_(complaint_ids))
+        .order_by(
+            HealthcarePrediction.created_at.desc(),
+            HealthcarePrediction.id.desc()
+        )
+        .all()
+    )
+
+    result = {}
+    for row in rows:
+        stages = result.setdefault(row.complaint_id, {})
+        if row.model_stage not in stages:
+            stages[row.model_stage] = {
+                "status": row.status,
+                "label": row.label,
+                "confidence": row.confidence,
+            }
+
+    return result
 
 def get_user_complaints(
     db: Session,
@@ -76,6 +105,9 @@ def get_user_complaints(
     )
 
     result = []
+    healthcare_statuses = _healthcare_status_map(
+        db, [row[0].id for row in complaints]
+    )
 
     for (
         complaint,
@@ -98,11 +130,20 @@ def get_user_complaints(
             ),
             "description": complaint.complaint_text,
             "category": category_name,
+        "water_subtype": complaint.water_subtype,
+            "electricity_subtype": complaint.electricity_subtype,
+            "electricity_subtype_status": complaint.electricity_subtype_status,
+            "electricity_review_required": complaint.electricity_review_required,
+            "electricity_review_reason": complaint.electricity_review_reason,
             "department": department_name,
             "status": complaint.status,
             "priority": complaint.priority,
             "ai_confidence": complaint.ai_confidence,
             "ai_status": complaint.ai_status,
+            "healthcare_status": {
+                "profession": healthcare_statuses.get(complaint.id, {}).get("profession"),
+                "service": healthcare_statuses.get(complaint.id, {}).get("service"),
+            },
             "address": complaint.address,
             "latitude": complaint.latitude,
             "longitude": complaint.longitude,
@@ -184,6 +225,8 @@ def get_complaint(
         village_name
     ) = result
 
+    healthcare_statuses = _healthcare_status_map(db, [complaint.id])
+
     return {
         "id": complaint.id,
         "complaint_number": f"CMP-{complaint.id:06d}",
@@ -194,11 +237,20 @@ def get_complaint(
         ),
         "description": complaint.complaint_text,
         "category": category_name,
+        "water_subtype": complaint.water_subtype,
+            "electricity_subtype": complaint.electricity_subtype,
+            "electricity_subtype_status": complaint.electricity_subtype_status,
+            "electricity_review_required": complaint.electricity_review_required,
+            "electricity_review_reason": complaint.electricity_review_reason,
         "department": department_name,
         "status": complaint.status,
         "priority": complaint.priority,
         "ai_confidence": complaint.ai_confidence,
             "ai_status": complaint.ai_status,
+            "healthcare_status": {
+                "profession": healthcare_statuses.get(complaint.id, {}).get("profession"),
+                "service": healthcare_statuses.get(complaint.id, {}).get("service"),
+            },
         "address": complaint.address,
         "latitude": complaint.latitude,
         "longitude": complaint.longitude,
@@ -251,12 +303,26 @@ def delete_user_complaint(
 
     db.add(audit)
 
-    db.delete(complaint)
-
     try:
+        # Remove only records that reference this complaint.
+        db.query(ComplaintAIJob).filter(
+            ComplaintAIJob.complaint_id == complaint_id
+        ).delete(synchronize_session=False)
+
+        db.query(HealthcarePrediction).filter(
+            HealthcarePrediction.complaint_id == complaint_id
+        ).delete(synchronize_session=False)
+
+        db.delete(complaint)
         db.commit()
+
     except Exception:
         db.rollback()
+        logger.exception(
+            "Failed to delete complaint id=%s for user_id=%s",
+            complaint_id,
+            user_id
+        )
         return False, "Failed to delete complaint"
 
     return True, "Complaint deleted successfully"
@@ -461,5 +527,7 @@ def get_resolved_complaints(
         )
         .all()
     )
+
+
 
 

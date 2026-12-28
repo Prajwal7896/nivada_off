@@ -20,6 +20,8 @@ def choose(request: Request):
         )
 
     if request.session.get("admin_id"):
+        if request.session.get("platform_admin"):
+            return RedirectResponse(url="/admin/dashboard", status_code=303)
         return RedirectResponse(
             url="/officer/dashboard",
             status_code=303

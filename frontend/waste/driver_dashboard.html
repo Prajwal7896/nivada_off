@@ -1,0 +1,422 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waste Driver Dashboard | CIVIX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b1220;color:#e5e7eb;font-family:Arial,sans-serif}
+header{padding:22px 5%;background:#111c2e;border-bottom:1px solid #26364d;display:flex;justify-content:space-between;align-items:center;gap:15px}
+h1{font-size:22px;margin:0}
+.sub{color:#94a3b8;margin:6px 0 0;font-size:13px}
+button{border:0;border-radius:8px;padding:11px 15px;cursor:pointer;font-weight:700}
+.logout{background:#334155;color:white}
+main{max-width:760px;margin:35px auto;padding:0 20px}
+.panel{background:#111c2e;border:1px solid #26364d;border-radius:16px;padding:25px}
+h2{margin:0 0 8px;font-size:20px}
+.muted{color:#94a3b8;line-height:1.6}
+.status{margin:22px 0;padding:22px;border-radius:12px;text-align:center;background:#172554;border:1px solid #1e40af}
+.status strong{display:block;font-size:23px;margin-bottom:8px}
+.status p{margin:0;color:#bfdbfe}
+.status.moving{background:#064e3b;border-color:#047857}
+.status.moving p{color:#a7f3d0}
+.status.error{background:#7f1d1d;border-color:#991b1b}
+.status.error p{color:#fecaca}
+.primary{background:#0e7490;color:white;width:100%;margin-top:8px}
+.primary:disabled{opacity:.5;cursor:not-allowed}
+.info{font-size:13px;color:#94a3b8;line-height:1.6;margin-top:20px}
+.metrics{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px}
+.metric{background:#0b1525;border:1px solid #26364d;padding:14px;border-radius:9px;flex:1;min-width:130px}
+.metric span{display:block;color:#94a3b8;font-size:12px}
+.metric strong{display:block;margin-top:7px;font-size:18px}
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>Waste Driver Dashboard</h1>
+<p class="sub" id="welcome">Loading driver profile...</p>
+<p class="sub" id="approvalStatus">Approval status: Loading...</p>
+<p class="sub" id="jurisdiction">Assigned jurisdiction: Loading...</p>
+</div>
+<button class="logout" onclick="logout()">Logout</button>
+</header>
+
+<main>
+<section class="panel">
+<h2>GPS Trip Detection</h2>
+<p class="muted">GPS sharing is optional. Enable it to share accurate location with the Waste Management Officer responsible for your jurisdiction. Keep this dashboard open while sharing.</p>
+
+<div id="status" class="status">
+<strong id="statusTitle">GPS detection not started</strong>
+<p id="statusText">Enable location access to begin monitoring.</p>
+</div>
+
+<button id="gpsButton" class="primary" onclick="toggleGps()">Enable GPS Sharing</button>
+
+<div class="metrics">
+<div class="metric">
+<span>Detected speed</span>
+<strong id="speed">-- km/h</strong>
+</div>
+<div class="metric">
+<span>GPS accuracy</span>
+<strong id="accuracy">-- m</strong>
+</div>
+<div class="metric">
+<span>Last GPS update</span>
+<strong id="updated">--</strong>
+</div>
+</div>
+
+<p class="info">
+Movement is inferred after three consecutive accurate GPS readings at or above 3 km/h. This is a movement indicator, not engine-ignition detection. When GPS sharing is enabled, your accurate location is shared with the Waste Management Officer responsible for your assigned jurisdiction. Sharing stops when you press Stop GPS Sharing or close this dashboard. Location access also depends on your browser permission.
+On laptops, location may come from Wi-Fi or network estimates and can be too imprecise for monitoring. CIVIX waits for readings with accuracy of 50 metres or better and does not label an inaccurate reading as GPS movement.
+</p>
+</section>
+</main>
+
+<script>
+let watchId = null;
+let movingReadings = 0;
+let tripDetected = false;
+let csrfToken = "";
+let gpsEnabled = false;
+let lastLocationSentAt = 0;
+let locationUpdateInFlight = false;
+let locationUpdateController = null;
+
+const statusBox = document.getElementById("status");
+const statusTitle = document.getElementById("statusTitle");
+const statusText = document.getElementById("statusText");
+const gpsButton = document.getElementById("gpsButton");
+
+function setStatus(title,text,type="") {
+    statusTitle.textContent = title;
+    statusText.textContent = text;
+    statusBox.className = "status" + (type ? " " + type : "");
+}
+
+async function initializeCsrf() {
+    const response = await fetch("/api/csrf-token",{credentials:"same-origin"});
+    if(!response.ok) throw new Error("Unable to initialize secure session.");
+    const data = await response.json();
+    csrfToken = data.csrf_token;
+}
+
+async function loadProfile() {
+    const response = await fetch("/api/waste/driver/profile",{credentials:"same-origin"});
+    if(response.status === 401 || response.status === 403) {
+        window.location.href = "/waste/driver/login";
+        return;
+    }
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.detail || "Unable to load driver profile.");
+    document.getElementById("welcome").textContent = "Welcome, " + data.name;
+    document.getElementById("approvalStatus").textContent =
+        "Approval status: " + String(data.verification_status || "Unknown");
+
+    const jurisdictionElement = document.getElementById("jurisdiction");
+    const assigned = data.assigned_jurisdiction;
+
+    if (assigned && Array.isArray(assigned.path) && assigned.path.length) {
+        const level = String(assigned.level || "").toUpperCase();
+        jurisdictionElement.textContent =
+            "Assigned " + level + ": " + assigned.path.join(" > ");
+    } else {
+        jurisdictionElement.textContent = "Assigned jurisdiction: Not assigned";
+    }
+}
+
+async function sendDriverLocation(coords) {
+    if (!gpsEnabled || locationUpdateInFlight || !csrfToken) return;
+
+    const now = Date.now();
+    if (now - lastLocationSentAt < 10000) return;
+
+    lastLocationSentAt = now;
+    locationUpdateInFlight = true;
+    locationUpdateController = new AbortController();
+
+    try {
+        const response = await fetch("/api/waste/driver/location", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+            },
+            body: JSON.stringify({
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                accuracy: coords.accuracy
+            }),
+            signal: locationUpdateController.signal
+        });
+
+        if (!gpsEnabled) return;
+
+        if (response.status === 401 || response.status === 403) {
+            stopGps(false);
+            setStatus(
+                "GPS sharing stopped",
+                "Your session or security token is no longer valid. Please sign in again.",
+                "error"
+            );
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Server rejected the GPS location update.");
+        }
+    } catch (error) {
+        if (error.name !== "AbortError") {
+            console.warn("Driver location update failed:", error);
+            if (gpsEnabled) {
+                setStatus(
+                    "GPS update not sent",
+                    "The location update could not reach CIVIX. Sharing will retry when the connection is available.",
+                    "error"
+                );
+            }
+        }
+    } finally {
+        locationUpdateInFlight = false;
+        locationUpdateController = null;
+    }
+}
+
+async function toggleGps() {
+    if (gpsEnabled) {
+        await stopGps(true, true);
+    } else {
+        startGps();
+    }
+}
+
+function startGps() {
+    if (!csrfToken) {
+        setStatus(
+            "Security initialization pending",
+            "Please wait for the dashboard to finish loading.",
+            "error"
+        );
+        return;
+    }
+
+    if (!("geolocation" in navigator)) {
+        setStatus(
+            "GPS unavailable",
+            "This browser does not support location services.",
+            "error"
+        );
+        return;
+    }
+
+    if (watchId !== null) return;
+
+    movingReadings = 0;
+    tripDetected = false;
+    gpsEnabled = true;
+    lastLocationSentAt = 0;
+
+    gpsButton.disabled = false;
+    gpsButton.textContent = "Stop GPS Sharing";
+
+    setStatus(
+        "GPS sharing enabled",
+        "Waiting for an accurate GPS reading. Your location will be shared with your assigned Waste Management Officer."
+    );
+
+    watchId = navigator.geolocation.watchPosition(position => {
+        if (!gpsEnabled) return;
+
+        const coords = position.coords;
+        const accuracy = Number(coords.accuracy);
+        const timestamp = Number(position.timestamp);
+        const ageMs = Date.now() - timestamp;
+        const speedMps = coords.speed;
+        const speedKmh = Number.isFinite(speedMps) && speedMps >= 0
+            ? speedMps * 3.6
+            : null;
+
+        const fresh = Number.isFinite(timestamp) && ageMs >= -5000 && ageMs <= 120000;
+        const accurate = Number.isFinite(accuracy) && accuracy > 0 && accuracy <= 50;
+        const validCoordinates = Number.isFinite(coords.latitude) &&
+            Number.isFinite(coords.longitude) &&
+            coords.latitude >= -90 && coords.latitude <= 90 &&
+            coords.longitude >= -180 && coords.longitude <= 180;
+
+        document.getElementById("accuracy").textContent =
+            Math.round(accuracy) + " m";
+
+        document.getElementById("speed").textContent =
+            speedKmh == null ? "Unavailable" : speedKmh.toFixed(1) + " km/h";
+
+        document.getElementById("updated").textContent =
+            new Date(position.timestamp).toLocaleTimeString();
+
+        if (!fresh || !accurate || !validCoordinates) {
+            movingReadings = 0;
+            tripDetected = false;
+            document.getElementById("speed").textContent = "Unavailable";
+
+            if (!fresh) {
+                document.getElementById("accuracy").textContent = "Unavailable";
+                setStatus("GPS reading unavailable", "The location reading is stale or has an invalid timestamp. Waiting for a fresh reading.");
+            } else if (!accurate) {
+                setStatus(
+                    "Improving GPS accuracy",
+                    "GPS accuracy is too low or unavailable. Location is not shared until accuracy improves."
+                );
+            } else {
+                document.getElementById("accuracy").textContent = "Unavailable";
+                setStatus("GPS reading unavailable", "The device returned invalid coordinates. Waiting for a valid reading.");
+            }
+            return;
+        }
+
+        void sendDriverLocation(coords);
+
+        if (speedKmh === null) {
+            movingReadings = 0;
+            tripDetected = false;
+            setStatus(
+                "Movement unavailable",
+                "The device cannot reliably determine speed. Accurate location sharing remains enabled."
+            );
+        } else if (speedKmh >= 3) {
+            movingReadings += 1;
+
+            if (movingReadings >= 3) {
+                tripDetected = true;
+                setStatus(
+                    "Movement detected",
+                    "GPS indicates that the vehicle is moving. Accurate location sharing is enabled.",
+                    "moving"
+                );
+            } else if (!tripDetected) {
+                setStatus(
+                    "Movement check",
+                    "Confirming movement with consecutive GPS readings."
+                );
+            }
+        } else {
+            movingReadings = 0;
+
+            if (!tripDetected) {
+                setStatus(
+                    "Vehicle stationary",
+                    "GPS sharing is enabled. Waiting for movement to be detected."
+                );
+            } else {
+                setStatus(
+                    "Movement paused",
+                    "The vehicle is no longer above the movement threshold."
+                );
+            }
+        }
+    }, async error => {
+        const messages = {
+            1: "Location permission was denied. Allow location access in your browser settings.",
+            2: "Your device could not determine its location. Try again in an open area.",
+            3: "GPS request timed out. Check your device location settings."
+        };
+
+        await stopGps(false, true);
+        setStatus(
+            "GPS error",
+            messages[error.code] || "Unable to read GPS location.",
+            "error"
+        );
+    }, {
+        enableHighAccuracy: true,
+        maximumAge: 1000,
+        timeout: 15000
+    });
+}
+
+async function stopGps(showStatus = false, notifyServer = false) {
+    const shouldNotifyServer = notifyServer && gpsEnabled && Boolean(csrfToken);
+    gpsEnabled = false;
+
+    if (watchId !== null && "geolocation" in navigator) {
+        navigator.geolocation.clearWatch(watchId);
+    }
+
+    watchId = null;
+
+    if (locationUpdateController) {
+        locationUpdateController.abort();
+        locationUpdateController = null;
+    }
+
+    locationUpdateInFlight = false;
+    gpsButton.disabled = false;
+    gpsButton.textContent = "Enable GPS Sharing";
+
+    if (shouldNotifyServer) {
+        try {
+            const response = await fetch("/api/waste/driver/location", {
+                method: "POST",
+                credentials: "same-origin",
+                keepalive: true,
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({action: "stop"})
+            });
+            if (!response.ok) throw new Error("Server did not clear the last shared location.");
+        } catch (error) {
+            console.warn("Unable to clear the last shared GPS location:", error);
+            if (showStatus) {
+                setStatus(
+                    "GPS sharing stopped on this device",
+                    "This dashboard stopped sending updates, but CIVIX could not clear the last shared location. It will expire automatically.",
+                    "error"
+                );
+                return;
+            }
+        }
+    }
+
+    if (showStatus) {
+        setStatus(
+            "GPS sharing stopped",
+            "Your device is no longer sending GPS updates to the Waste Management Officer."
+        );
+    }
+}
+async function logout() {
+    try {
+        await stopGps(false, true);
+        if(!csrfToken) await initializeCsrf();
+        const response = await fetch("/waste/driver/logout",{
+            method:"POST",
+            credentials:"same-origin",
+            headers:{"X-CSRF-Token":csrfToken}
+        });
+        if(response.redirected) window.location.href = response.url;
+        else if(response.ok) window.location.href = "/waste/driver/login";
+        else setStatus("Logout failed","Please try again.","error");
+    } catch(error) {
+        setStatus("Logout failed",error.message,"error");
+    }
+}
+
+window.addEventListener("pagehide", () => { void stopGps(false, true); });
+
+(async function initialize() {
+    try {
+        await initializeCsrf();
+        await loadProfile();
+    } catch(error) {
+        setStatus("Dashboard error",error.message,"error");
+    }
+})();
+</script>
+</body>
+</html>
+

@@ -1,0 +1,253 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waste Driver Registration | CIVIX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b1220;color:#e5e7eb;font-family:Arial,sans-serif;display:grid;place-items:center;padding:24px}
+.card{width:100%;max-width:520px;background:#111c2e;border:1px solid #26364d;border-radius:16px;padding:30px;box-shadow:0 20px 60px #0005}
+h1{margin:0 0 8px;font-size:25px}
+.sub{color:#9ca3af;margin:0 0 24px;line-height:1.5}
+label{display:block;font-size:13px;color:#cbd5e1;margin:16px 0 7px}
+input{width:100%;padding:12px;border-radius:8px;border:1px solid #34445c;background:#0b1525;color:#fff;outline:none}
+input:focus{border-color:#38bdf8}
+small{color:#94a3b8;display:block;margin-top:6px}
+.jurisdiction-search{position:relative}
+.suggestions{position:absolute;z-index:5;top:100%;left:0;right:0;max-height:280px;overflow-y:auto;margin:4px 0 0;padding:0;list-style:none;background:#111c2e;border:1px solid #34445c;border-radius:8px;box-shadow:0 12px 30px #0008}
+.suggestions[hidden]{display:none}
+.suggestion{display:block;width:100%;margin:0;padding:11px 12px;text-align:left;border-radius:0;background:transparent;color:#e5e7eb;border-bottom:1px solid #26364d}
+.suggestion:hover,.suggestion[aria-selected="true"]{background:#1e3a5f}
+.selected-jurisdiction{margin-top:8px;color:#99f6e4;line-height:1.5}
+button{width:100%;margin-top:22px;padding:13px;border:0;border-radius:9px;background:#0d9488;color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+a{color:#5eead4;text-decoration:none}
+.footer{text-align:center;margin-top:20px;color:#9ca3af;font-size:14px}
+#message{display:none;padding:12px;border-radius:8px;margin-top:16px;line-height:1.5;overflow-wrap:anywhere}
+.error{display:block!important;background:#7f1d1d;color:#fee2e2}
+.success{display:block!important;background:#064e3b;color:#d1fae5}
+</style>
+</head>
+<body>
+<main class="card">
+<h1>Waste Driver Registration</h1>
+<p class="sub">Create your driver account. Your application will be reviewed by a Waste Management Officer.</p>
+
+<form id="registerForm">
+<label for="name">Full name *</label>
+<input id="name" name="name" autocomplete="name" minlength="2" maxlength="150" required>
+
+<label for="email">Email address *</label>
+<input id="email" name="email" type="email" autocomplete="email" maxlength="255" required>
+
+<label for="phone">Phone number *</label>
+<input id="phone" name="phone" type="tel" autocomplete="tel" minlength="10" maxlength="30" required>
+
+<label for="jurisdictionSearch">Operating Jurisdiction *</label>
+<div class="jurisdiction-search">
+<input id="jurisdictionSearch" type="search" autocomplete="off" aria-autocomplete="list" aria-controls="jurisdictionSuggestions" aria-expanded="false" aria-describedby="jurisdictionHelp jurisdictionStatus" required>
+<ul id="jurisdictionSuggestions" class="suggestions" role="listbox" aria-label="Operating jurisdiction suggestions" hidden></ul>
+</div>
+<input id="jurisdictionLevel" name="jurisdiction_level" type="hidden">
+<input id="jurisdictionId" name="jurisdiction_id" type="hidden">
+<small id="jurisdictionHelp">Enter at least two characters and select one matching geography.</small>
+<div id="jurisdictionStatus" role="status" aria-live="polite"></div>
+<div id="selectedJurisdiction" class="selected-jurisdiction" aria-live="polite"></div>
+
+<label for="license_number">Driving licence number (optional)</label>
+<input id="license_number" name="license_number" maxlength="100">
+<small>You may register without providing your licence number.</small>
+
+<label for="license_document">Driving licence document (optional)</label>
+<input id="license_document" name="license_document" type="file" accept=".pdf,.jpg,.jpeg,.png">
+<small>PDF, JPG or PNG. Maximum 5 MB.</small>
+
+<label for="password">Password *</label>
+<input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+
+<label for="confirm_password">Confirm password *</label>
+<input id="confirm_password" name="confirm_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+
+<button id="submitButton" type="submit">Submit Driver Application</button>
+<div id="message" role="status" aria-live="polite"></div>
+</form>
+
+<div class="footer">Already registered? <a href="/waste/driver/login">Driver Login</a></div>
+</main>
+
+<script>
+const form = document.getElementById("registerForm");
+const message = document.getElementById("message");
+const button = document.getElementById("submitButton");
+const jurisdictionSearch = document.getElementById("jurisdictionSearch");
+const jurisdictionSuggestions = document.getElementById("jurisdictionSuggestions");
+const jurisdictionStatus = document.getElementById("jurisdictionStatus");
+const selectedJurisdiction = document.getElementById("selectedJurisdiction");
+const jurisdictionLevel = document.getElementById("jurisdictionLevel");
+const jurisdictionId = document.getElementById("jurisdictionId");
+let searchTimer = null;
+let searchSequence = 0;
+let suggestions = [];
+let activeSuggestion = -1;
+
+function clearJurisdictionSelection() {
+    jurisdictionLevel.value = "";
+    jurisdictionId.value = "";
+    selectedJurisdiction.textContent = "";
+}
+
+function hideSuggestions() {
+    jurisdictionSuggestions.hidden = true;
+    jurisdictionSearch.setAttribute("aria-expanded", "false");
+    jurisdictionSearch.removeAttribute("aria-activedescendant");
+    activeSuggestion = -1;
+}
+
+function renderSuggestions(items) {
+    suggestions = items;
+    jurisdictionSuggestions.replaceChildren();
+    activeSuggestion = -1;
+    items.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.id = "jurisdiction-option-" + index;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", "false");
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "suggestion";
+        option.textContent = item.full_path + " — " + item.level;
+        option.addEventListener("click", () => chooseJurisdiction(index));
+        li.appendChild(option);
+        jurisdictionSuggestions.appendChild(li);
+    });
+    jurisdictionSuggestions.hidden = items.length === 0;
+    jurisdictionSearch.setAttribute("aria-expanded", String(items.length > 0));
+}
+
+function chooseJurisdiction(index) {
+    const item = suggestions[index];
+    if (!item) return;
+    jurisdictionLevel.value = item.level;
+    jurisdictionId.value = String(item.id);
+    jurisdictionSearch.value = item.full_path;
+    selectedJurisdiction.textContent = "Selected operating jurisdiction: " + item.full_path + " (" + item.level + ")";
+    jurisdictionStatus.textContent = "Jurisdiction selected.";
+    hideSuggestions();
+}
+
+jurisdictionSearch.addEventListener("input", () => {
+    clearJurisdictionSelection();
+    jurisdictionStatus.textContent = "";
+    hideSuggestions();
+    window.clearTimeout(searchTimer);
+    const query = jurisdictionSearch.value.trim();
+    const sequence = ++searchSequence;
+    if (query.length < 2) {
+        jurisdictionStatus.textContent = "Enter at least two characters to search.";
+        return;
+    }
+    jurisdictionStatus.textContent = "Searching jurisdictions…";
+    searchTimer = window.setTimeout(async () => {
+        try {
+            const response = await fetch("/api/geography/search?q=" + encodeURIComponent(query), {credentials:"same-origin"});
+            const data = await response.json();
+            if (sequence !== searchSequence) return;
+            if (!response.ok) throw new Error(data.detail || "Unable to search jurisdictions.");
+            const items = Array.isArray(data.results) ? data.results : [];
+            renderSuggestions(items);
+            jurisdictionStatus.textContent = items.length ? items.length + " matching jurisdictions. Use arrow keys and Enter to select." : "No matching jurisdictions found.";
+        } catch (error) {
+            if (sequence !== searchSequence) return;
+            jurisdictionStatus.textContent = error.message || "Jurisdiction search failed. Try again.";
+            hideSuggestions();
+        }
+    }, 250);
+});
+
+jurisdictionSearch.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" && suggestions.length) {
+        event.preventDefault();
+        activeSuggestion = (activeSuggestion + 1) % suggestions.length;
+    } else if (event.key === "ArrowUp" && suggestions.length) {
+        event.preventDefault();
+        activeSuggestion = (activeSuggestion - 1 + suggestions.length) % suggestions.length;
+    } else if (event.key === "Enter" && !jurisdictionSuggestions.hidden && activeSuggestion >= 0) {
+        event.preventDefault();
+        chooseJurisdiction(activeSuggestion);
+        return;
+    } else if (event.key === "Escape") {
+        hideSuggestions();
+        return;
+    } else return;
+    [...jurisdictionSuggestions.querySelectorAll('[role="option"]')].forEach((option, index) => {
+        option.setAttribute("aria-selected", String(index === activeSuggestion));
+    });
+    jurisdictionSearch.setAttribute("aria-activedescendant", "jurisdiction-option-" + activeSuggestion);
+});
+
+function showMessage(text, type) {
+    message.textContent = text;
+    message.className = type;
+}
+
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    message.className = "";
+    message.textContent = "";
+
+    if (form.password.value !== form.confirm_password.value) {
+        showMessage("Passwords do not match.", "error");
+        return;
+    }
+
+    if (!jurisdictionLevel.value || !jurisdictionId.value) {
+        showMessage("Select a valid operating jurisdiction from the search results.", "error");
+        jurisdictionSearch.focus();
+        return;
+    }
+
+    const file = form.license_document.files[0];
+    if (file && file.size > 5 * 1024 * 1024) {
+        showMessage("Licence document must be 5 MB or smaller.", "error");
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Submitting...";
+
+    try {
+        const csrfResponse = await fetch("/api/csrf-token", {
+            credentials: "same-origin"
+        });
+        if (!csrfResponse.ok) throw new Error("Unable to initialize secure registration.");
+
+        const csrfData = await csrfResponse.json();
+        const response = await fetch("/waste/driver/register", {
+            method: "POST",
+            body: new FormData(form),
+            credentials: "same-origin",
+            headers: {"X-CSRF-Token": csrfData.csrf_token}
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Registration failed.");
+        }
+
+        form.reset();
+        clearJurisdictionSelection();
+        showMessage(
+            "Application submitted successfully. Your account is pending approval by a Waste Management Officer. You can log in after approval.",
+            "success"
+        );
+    } catch (error) {
+        showMessage(error.message || "Unable to submit application.", "error");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Submit Driver Application";
+    }
+});
+</script>
+</body>
+</html>

@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NIVADA — Officer Registration Portal</title>
+    <title>NIVADA - Officer Registration Portal</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script>
@@ -90,7 +90,7 @@
             </div>
             <div class="text-xs text-nivada-400 flex items-center space-x-4">
                 <a href="/officer/login" class="hover:text-white transition">Already registered? <span class="text-accent-500 underline font-medium">Officer Login</span></a>
-                <a href="/" class="text-nivada-400 hover:text-white transition hidden sm:inline">← Back to Role Selection</a>
+                <a href="/" class="text-nivada-400 hover:text-white transition hidden sm:inline">Back to Role Selection</a>
             </div>
         </div>
     </header>
@@ -141,6 +141,8 @@
             employee_code: '',
             designation: '',
             department_id: '',
+            profession: '',
+            healthcare_capabilities: [],
             country_id: '',
             state_id: '',
             district_id: '',
@@ -151,11 +153,16 @@
         };
 
         let departments = [];
+        let professions = [];
         let countries = [];
         let states = [];
         let districts = [];
         let talukas = [];
         let villages = [];
+        let operationalJurisdictions = [];
+        let operationalSearchResults = [];
+        let operationalSearchSequence = 0;
+
 
         // Navigation & Validation State
         let currentStep = 1;
@@ -164,6 +171,22 @@
         let showPassword = false;
         let showConfirmPassword = false;
         let isSubmitting = false;
+
+        const step6State = {
+            hospital: {
+                name: "",
+                phone: "",
+                address: "",
+                latitude: "",
+                longitude: "",
+                services: [],
+                professionsByService: {},
+                registrationDocument: null,
+                serviceEvidence: {}
+            },
+            supportingDocuments: {},
+            authAuthorized: false
+        };
 
         // Render Step Navigation UI
         function renderSidebar() {
@@ -196,13 +219,13 @@
                     titleColor = 'text-nivada-200';
                 }
 
-                const clickAttr = isCompleted || isCurrent ? `onclick="goToStep(${s.num})"` : '';
-                const cursorStyle = isCompleted || isCurrent ? 'cursor-pointer hover:border-nivada-600' : 'cursor-not-allowed opacity-60';
+                const clickAttr = `onclick="goToStep(${s.num})"`;
+                const cursorStyle = 'cursor-pointer hover:border-nivada-600';
 
                 return `
                     <div ${clickAttr} class="flex items-center space-x-3.5 p-3 rounded-xl border transition-all duration-200 ${ringColor} ${cursorStyle}">
                         <div class="w-8 h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold shrink-0 border border-current">
-                            ${isCompleted ? '✓' : String(s.num).padStart(2, '0')}
+                            ${isCompleted ? 'OK' : String(s.num).padStart(2, '0')}
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="text-xs font-medium ${titleColor} truncate">${s.num}. ${s.title}</div>
@@ -221,22 +244,139 @@
                 if (isCurrent) badgeClass = 'bg-accent-600 text-white border-accent-500 ring-2 ring-accent-glow';
                 else if (isCompleted) badgeClass = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50';
 
-                const clickAttr = isCompleted || isCurrent ? `onclick="goToStep(${s.num})"` : '';
+                const clickAttr = `onclick="goToStep(${s.num})"`;
                 return `
                     <div ${clickAttr} class="flex items-center space-x-2 shrink-0 px-3 py-1.5 rounded-lg border text-xs font-mono font-medium ${badgeClass} cursor-pointer">
-                        <span>${isCompleted ? '✓' : String(s.num).padStart(2, '0')}</span>
+                        <span>${isCompleted ? 'OK' : String(s.num).padStart(2, '0')}</span>
                         <span class="hidden sm:inline">${s.title.split(' ')[0]}</span>
                     </div>
                 `;
             }).join('');
         }
 
-        function goToStep(stepNum) {
-            if (stepNum < currentStep || completedSteps.has(stepNum) || stepNum === currentStep) {
-                currentStep = stepNum;
-                renderStep();
-                renderSidebar();
+        function captureCurrentStepState() {
+            if (currentStep !== 6) return;
+
+            const getValue = id => document.getElementById(id)?.value ?? "";
+            const hospital = step6State.hospital;
+
+            hospital.name = getValue("hospital-name");
+            hospital.phone = getValue("hospital-phone");
+            hospital.address = getValue("hospital-address");
+            hospital.latitude = getValue("hospital-latitude");
+            hospital.longitude = getValue("hospital-longitude");
+
+            hospital.services = Array.from(
+                document.querySelectorAll('input[name="hospital-service-selection"]:checked')
+            ).map(input => input.value);
+
+            hospital.professionsByService = {};
+            for (const service of healthcareServiceTypes) {
+                hospital.professionsByService[service] = Array.from(
+                    document.querySelectorAll(`input[name="hospital-profession-${service}"]:checked`)
+                ).map(input => input.value);
             }
+
+            const registrationFile =
+                document.getElementById("hospital-registration-document")?.files?.[0];
+            if (registrationFile) hospital.registrationDocument = registrationFile;
+
+            for (const service of healthcareServiceTypes) {
+                const file = document.getElementById(
+                    `hospital-service-evidence-${service}`
+                )?.files?.[0];
+                if (file) hospital.serviceEvidence[service] = file;
+            }
+
+            for (const kind of ["identity", "affiliation", "qualification", "license"]) {
+                const file = document.getElementById(`officer-document-${kind}`)?.files?.[0];
+                if (file) step6State.supportingDocuments[kind] = file;
+            }
+
+            step6State.authAuthorized =
+                Boolean(document.getElementById("auth-checkbox")?.checked);
+        }
+
+        function showRetainedFileName(input, file) {
+            if (!input || !file) return;
+
+            let label = input.parentElement.querySelector("[data-retained-file-name]");
+            if (!label) {
+                label = document.createElement("span");
+                label.dataset.retainedFileName = "true";
+                label.className = "block mt-1 text-xs text-emerald-400";
+                input.insertAdjacentElement("afterend", label);
+            }
+
+            label.textContent = `Selected: ${file.name}`;
+        }
+
+        function restoreStep6State() {
+            const hospital = step6State.hospital;
+            const setValue = (id, value) => {
+                const input = document.getElementById(id);
+                if (input) input.value = value ?? "";
+            };
+
+            setValue("hospital-name", hospital.name);
+            setValue("hospital-phone", hospital.phone);
+            setValue("hospital-address", hospital.address);
+            setValue("hospital-latitude", hospital.latitude);
+            setValue("hospital-longitude", hospital.longitude);
+
+            for (const service of healthcareServiceTypes) {
+                const selected = hospital.services.includes(service);
+                const serviceCheckbox = document.querySelector(
+                    `input[name="hospital-service-selection"][value="${CSS.escape(service)}"]`
+                );
+
+                if (serviceCheckbox) serviceCheckbox.checked = selected;
+                toggleHospitalService(service, selected);
+
+                const selectedProfessions =
+                    hospital.professionsByService[service] || [];
+
+                document.querySelectorAll(
+                    `input[name="hospital-profession-${service}"]`
+                ).forEach(input => {
+                    input.checked = selectedProfessions.includes(input.value);
+                });
+
+                showRetainedFileName(
+                    document.getElementById(`hospital-service-evidence-${service}`),
+                    hospital.serviceEvidence[service]
+                );
+            }
+
+            showRetainedFileName(
+                document.getElementById("hospital-registration-document"),
+                hospital.registrationDocument
+            );
+
+            for (const kind of ["identity", "affiliation", "qualification", "license"]) {
+                showRetainedFileName(
+                    document.getElementById(`officer-document-${kind}`),
+                    step6State.supportingDocuments[kind]
+                );
+            }
+
+            const authorization = document.getElementById("auth-checkbox");
+            if (authorization) authorization.checked = step6State.authAuthorized;
+            toggleAuthCheckbox(step6State.authAuthorized);
+        }
+        function goToStep(stepNum) {
+            const target = Number(stepNum);
+
+            if (!Number.isInteger(target) || target < 1 || target > totalSteps) {
+                return;
+            }
+
+            // Capture current inputs before replacing the step HTML.
+            captureCurrentStepState();
+
+            currentStep = target;
+            renderStep();
+            renderSidebar();
         }
 
         async function fetchJSON(url) {
@@ -315,6 +455,15 @@
                 case 5: area.innerHTML = renderStep5(); break;
                 case 6: area.innerHTML = renderStep6(); break;
             }
+            if (currentStep === 5) {
+                evaluatePassword(formData.password || "");
+            }
+            if (currentStep === 3 && formData.department_id) {
+                handleDepartmentChange(formData.department_id);
+            }
+            if (currentStep === 6) {
+                restoreStep6State();
+            }
         }
 
         // --- STEP 1 FORM ---
@@ -330,13 +479,13 @@
                     <form id="step1-form" onsubmit="handleStep1Submit(event)" class="space-y-5 max-w-xl">
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Full Name</label>
-                            <input type="text" id="input-name" required value="${formData.name}" placeholder="e.g. Rajesh Kumar Sharma"
+                            <input type="text" id="input-name" required oninput="formData.name=this.value" value="${formData.name}" placeholder="e.g. Rajesh Kumar Sharma"
                                 class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition">
                         </div>
 
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Official Email</label>
-                            <input type="email" id="input-email" required value="${formData.email}" placeholder="rajesh.sharma@nivada.gov.in"
+                            <input type="email" id="input-email" required oninput="formData.email=this.value" value="${formData.email}" placeholder="rajesh.sharma@nivada.gov.in"
                                 class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition">
                         </div>
 
@@ -344,7 +493,7 @@
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Phone Number</label>
                             <div class="flex">
                                 <span class="inline-flex items-center px-3.5 rounded-l-xl border border-r-0 border-nivada-700/80 bg-nivada-900 text-nivada-400 text-sm font-mono">+91</span>
-                                <input type="tel" id="input-phone" required value="${formData.phone}" placeholder="98765 43210" pattern="[0-9]{10}"
+                                <input type="tel" id="input-phone" required oninput="formData.phone=this.value" value="${formData.phone}" placeholder="98765 43210" pattern="[0-9]{10}"
                                     class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-r-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition">
                             </div>
                             <span class="text-[11px] text-nivada-500 mt-1 block">Enter 10-digit mobile number without country code.</span>
@@ -392,14 +541,14 @@
                     <form id="step2-form" onsubmit="handleStep2Submit(event)" class="space-y-5 max-w-xl">
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Employee Code</label>
-                            <input type="text" id="input-employee-code" required value="${formData.employee_code}" placeholder="e.g. NIV-ENG-8492"
+                            <input type="text" id="input-employee-code" required oninput="formData.employee_code=this.value" value="${formData.employee_code}" placeholder="e.g. NIV-ENG-8492"
                                 class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition font-mono uppercase">
                             <span class="text-[11px] text-nivada-500 mt-1 block">Must be unique across municipal personnel records.</span>
                         </div>
 
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Designation</label>
-                            <input type="text" id="input-designation" required value="${formData.designation}" placeholder="e.g. Junior Engineer"
+                            <input type="text" id="input-designation" required oninput="formData.designation=this.value" value="${formData.designation}" placeholder="e.g. Junior Engineer"
                                 class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500 transition">
                             <span class="text-[11px] text-nivada-500 mt-1 block">Example: Junior Engineer, Sanitation Inspector, Grid Supervisor</span>
                         </div>
@@ -482,6 +631,44 @@
                             </div>
                         </div>
 
+                        <div id="waste-role-options" class="hidden rounded-xl border border-accent-500/30 bg-nivada-950/70 p-4 space-y-3">
+                            <h3 class="text-sm font-semibold text-white">Choose your Waste Management role</h3>
+                            <p class="text-xs text-nivada-400">Select your registration type.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <button type="button" onclick="selectWasteRole('officer')" class="border border-accent-500/50 rounded-lg p-3 text-left hover:bg-accent-600/10">
+                                    <span class="block text-sm font-bold text-white">Officer</span>
+                                    <span class="block text-xs text-nivada-400 mt-1">Continue with Main Admin approval.</span>
+                                </button>
+                                <button type="button" onclick="selectWasteRole('driver')" class="border border-nivada-600 rounded-lg p-3 text-left hover:bg-nivada-800">
+                                    <span class="block text-sm font-bold text-white">Driver</span>
+                                    <span class="block text-xs text-nivada-400 mt-1">Register for Waste Officer approval.</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="profession-options" class="hidden">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Profession</label>
+                            <input
+                                type="text"
+                                id="profession-search"
+                                oninput="filterProfessions(this.value)"
+                                placeholder="Search profession..."
+                                autocomplete="off"
+                                class="w-full mb-2 bg-nivada-950/80 border border-nivada-700/80 rounded-lg px-3 py-2 text-xs text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500"
+                            >
+                            <select id="profession-select" onchange="formData.profession=this.value" class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-3 py-2.5 text-sm text-white">
+                                <option value="">Select profession...</option>
+                            </select>
+                        </div>
+
+                        <div id="healthcare-capabilities-wrap" class="hidden rounded-xl border border-nivada-700/80 bg-nivada-950/50 p-4 space-y-3">
+                            <div>
+                                <h3 class="text-sm font-semibold text-white">Healthcare specialist capabilities</h3>
+                                <p class="text-xs text-nivada-400 mt-1">Add each profession and service combination separately.</p>
+                            </div>
+                            <div id="healthcare-capabilities-list" class="space-y-3"></div>
+                            <button type="button" onclick="addHealthcareCapability()" class="text-sm font-semibold text-accent-400">+ Add combination</button>
+                        </div>
+
                         <div class="pt-4 flex items-center justify-between">
 
                             <button
@@ -489,7 +676,7 @@
                                 onclick="goToStep(2)"
                                 class="bg-nivada-800 hover:bg-nivada-700 text-nivada-200 font-medium px-5 py-3 rounded-xl text-sm transition flex items-center space-x-2"
                             >
-                                ←
+                                
                                 <span>Back</span>
                             </button>
 
@@ -497,7 +684,7 @@
                                 type="submit"
                                 class="bg-accent-600 hover:bg-accent-500 text-white font-medium px-6 py-3 rounded-xl text-sm transition shadow-lg shadow-accent-glow"
                             >
-                                Continue →
+                                Continue
                             </button>
 
                         </div>
@@ -528,6 +715,7 @@
                         name="department_id"
                         value="${d.id}"
                         ${String(formData.department_id) === String(d.id) ? 'checked' : ''}
+                        onchange="handleDepartmentChange('${d.id}')"
                         class="text-accent-600 focus:ring-accent-500 bg-nivada-900 border-nivada-700"
                         required
                     >
@@ -540,6 +728,172 @@
             `).join('');
         }
 
+        const HEALTHCARE_SPECIALIST_PROFESSIONS = [
+            "Cardiologist & Cardiothoracic Surgeon", "Dentist", "Dermatologist",
+            "Diabetologist", "ENT Specialist", "Endocrinologist", "Gastroenterologist",
+            "Gynecologist & Obstetrician", "Hematologist", "Infectious Disease Specialist",
+            "Nephrologist", "Neurologist & Neurosurgeon", "Oncologist", "Ophthalmologist",
+            "Orthopedic Surgeon", "Pediatrician", "Plastic Surgeon", "Psychiatrist",
+            "Pulmonologist", "Radiologist", "Rheumatologist"
+        ];
+        const HEALTHCARE_SERVICE_OPTIONS = ["Ambulance", "Surgery", "Appointment", "Medicine"];
+
+        function isHealthDepartment() {
+            const selected = departments.find(item =>
+                String(item.id) === String(formData.department_id)
+            );
+            return ["health", "public health"].includes((selected?.name || "").trim().toLowerCase());
+        }
+
+        function renderHealthcareCapabilities() {
+            const wrap = document.getElementById("healthcare-capabilities-wrap");
+            const list = document.getElementById("healthcare-capabilities-list");
+            if (!wrap || !list) return;
+
+            wrap.classList.toggle("hidden", !isHealthDepartment());
+            if (!isHealthDepartment()) return;
+
+            if (!formData.healthcare_capabilities.length) {
+                formData.healthcare_capabilities = [{ profession: "", service: "" }];
+            }
+
+            const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            })[ch]);
+
+            list.innerHTML = formData.healthcare_capabilities.map((pair, index) => `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-nivada-800 p-3">
+                    <label class="text-xs text-nivada-300">
+                        Specialist profession
+                        <select class="mt-1 w-full bg-nivada-950 border border-nivada-700 rounded-lg px-2 py-2 text-sm text-white"
+                            onchange="updateHealthcareCapability(${index}, 'profession', this.value)">
+                            <option value="">Select profession...</option>
+                            ${HEALTHCARE_SPECIALIST_PROFESSIONS.map(value =>
+                                `<option value="${escapeHtml(value)}" ${pair.profession === value ? "selected" : ""}>${escapeHtml(value)}</option>`
+                            ).join("")}
+                        </select>
+                    </label>
+                    <label class="text-xs text-nivada-300">
+                        Service
+                        <select class="mt-1 w-full bg-nivada-950 border border-nivada-700 rounded-lg px-2 py-2 text-sm text-white"
+                            onchange="updateHealthcareCapability(${index}, 'service', this.value)">
+                            <option value="">Select service...</option>
+                            ${HEALTHCARE_SERVICE_OPTIONS.map(value =>
+                                `<option value="${value}" ${pair.service === value ? "selected" : ""}>${value}</option>`
+                            ).join("")}
+                        </select>
+                    </label>
+                    <div class="sm:col-span-2 text-right">
+                        <button type="button" onclick="removeHealthcareCapability(${index})"
+                            class="text-xs text-red-400"
+                            ${formData.healthcare_capabilities.length === 1 ? "disabled" : ""}>
+                            Remove combination
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function updateHealthcareCapability(index, field, value) {
+            if (formData.healthcare_capabilities[index]) {
+                formData.healthcare_capabilities[index][field] = value;
+            }
+        }
+
+        function addHealthcareCapability() {
+            formData.healthcare_capabilities.push({ profession: "", service: "" });
+            renderHealthcareCapabilities();
+        }
+
+        function removeHealthcareCapability(index) {
+            if (formData.healthcare_capabilities.length <= 1) return;
+            formData.healthcare_capabilities.splice(index, 1);
+            renderHealthcareCapabilities();
+        }
+
+        function isWasteManagementDepartment() {
+            const selected = departments.find(item =>
+                String(item.id) === String(formData.department_id)
+            );
+            return (selected?.name || "").trim().toLowerCase() === "waste management";
+        }
+
+        function selectWasteRole(role) {
+            if (role === "driver") {
+                window.location.href = "/waste/driver/register";
+                return;
+            }
+            if (role === "officer") {
+                const panel = document.getElementById("waste-role-options");
+                if (panel) panel.classList.add("hidden");
+            }
+        }
+
+        async function handleDepartmentChange(id) {
+            if (String(formData.department_id) !== String(id)) {
+                formData.profession = "";
+                formData.healthcare_capabilities = [];
+            }
+            formData.department_id = id;
+
+            const wasteRolePanel = document.getElementById("waste-role-options");
+            if (wasteRolePanel) {
+                wasteRolePanel.classList.toggle("hidden", !isWasteManagementDepartment());
+            }
+
+            const response = await fetch(`/api/officer/professions?department_id=${encodeURIComponent(id)}`);
+            const data = await response.json();
+            professions = data.professions || [];
+
+            const wrap = document.getElementById("profession-options");
+            const select = document.getElementById("profession-select");
+
+            if (wrap && select) {
+                wrap.classList.toggle("hidden", professions.length === 0);
+                select.required = professions.length > 0;
+                select.innerHTML = '<option value="">Select profession...</option>' +
+                    professions.map(value =>
+                        `<option value="${value.replaceAll('"', '&quot;')}" ${value === formData.profession ? "selected" : ""}>${value}</option>`
+                    ).join("");
+            }
+
+            renderHealthcareCapabilities();
+
+            const professionSearch = document.getElementById("profession-search");
+            if (professionSearch) professionSearch.value = "";
+            filterProfessions("");
+        }
+
+        function filterProfessions(query) {
+            const select = document.getElementById("profession-select");
+            if (!select) return;
+
+            const search = String(query || "").trim().toLowerCase();
+            const selectedValue = formData.profession || "";
+
+            const filtered = professions.filter(value =>
+                String(value).toLowerCase().includes(search)
+            );
+
+            if (selectedValue && !filtered.includes(selectedValue)) {
+                filtered.unshift(selectedValue);
+            }
+
+            select.replaceChildren();
+
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Select profession...";
+            select.appendChild(placeholder);
+
+            filtered.forEach(value => {
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = value;
+                option.selected = value === selectedValue;
+                select.appendChild(option);
+            });
+        }
 
         function filterDepartments(query) {
             const q = query.toLowerCase().trim();
@@ -574,6 +928,23 @@
             }
         
             formData.department_id = selected.value;
+            if (professions.length && !formData.profession) {
+                alert("Please select your profession.");
+                return;
+            }
+
+            if (isHealthDepartment()) {
+                const pairs = formData.healthcare_capabilities || [];
+                if (!pairs.length || pairs.some(pair => !pair.profession || !pair.service)) {
+                    alert("Complete every healthcare specialist profession and service combination.");
+                    return;
+                }
+                const uniquePairs = new Set(pairs.map(pair => `${pair.profession}|||${pair.service}`));
+                if (uniquePairs.size !== pairs.length) {
+                    alert("Remove duplicate healthcare capability combinations.");
+                    return;
+                }
+            }
         
             completedSteps.add(3);
             currentStep = 4;
@@ -583,6 +954,139 @@
         }
 
         // --- STEP 4 FORM ---
+
+        function escapeJurisdictionHtml(value) {
+            return String(value ?? "").replace(/[&<>"']/g, character => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;",
+                '"': "&quot;", "'": "&#39;"
+            })[character]);
+        }
+
+        async function searchOperationalJurisdictions(query) {
+            const output = document.getElementById("operational-jurisdiction-results");
+            if (!output) return;
+
+            const term = String(query || "").trim();
+            const sequence = ++operationalSearchSequence;
+
+            if (term.length < 2) {
+                operationalSearchResults = [];
+                output.innerHTML = '<p class="text-sm text-gray-500">Enter at least 2 characters.</p>';
+                return;
+            }
+
+            output.innerHTML = '<p class="text-sm text-gray-500">Searching...</p>';
+
+            try {
+                const response = await fetch(
+                    `/api/geography/search?q=${encodeURIComponent(term)}`
+                );
+                if (!response.ok) throw new Error(`Search failed (${response.status}).`);
+
+                const results = await response.json();
+                if (sequence !== operationalSearchSequence) return;
+
+                operationalSearchResults = Array.isArray(results.results) ? results.results : [];
+
+                if (!operationalSearchResults.length) {
+                    output.innerHTML = '<p class="text-sm text-gray-500">No matching locations.</p>';
+                    return;
+                }
+
+                output.innerHTML = operationalSearchResults.map((item, index) => `
+                    <button type="button"
+                        onclick="addOperationalJurisdiction(${index})"
+                        class="w-full text-left p-3 border rounded-lg hover:bg-gray-50 mb-2">
+                        <span class="block font-medium">${escapeJurisdictionHtml(item.full_path || item.name)}</span>
+                        <span class="block text-xs text-gray-500">
+                            ${escapeJurisdictionHtml(item.level)} | ID ${escapeJurisdictionHtml(item.id)}
+                        </span>
+                    </button>
+                `).join("");
+            } catch (error) {
+                if (sequence !== operationalSearchSequence) return;
+                output.textContent = error.message || "Location search failed.";
+            }
+        }
+
+        function renderOperationalJurisdictions() {
+            const output = document.getElementById("operational-jurisdiction-selected");
+            if (!output) return;
+
+            if (!operationalJurisdictions.length) {
+                output.innerHTML = '<p class="text-sm text-gray-500">No jurisdictions selected.</p>';
+                return;
+            }
+
+            output.innerHTML = operationalJurisdictions.map((item, index) => `
+                <div class="flex items-center justify-between gap-3 p-3 border rounded-lg mb-2">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium">${escapeJurisdictionHtml(item.full_path || item.name)}</p>
+                        <p class="text-xs text-gray-500">
+                            ${escapeJurisdictionHtml(item.level)} | ID ${escapeJurisdictionHtml(item.id)} ? Pending approval
+                        </p>
+                    </div>
+                    <button type="button" onclick="removeOperationalJurisdiction(${index})"
+                        class="text-sm text-red-600">Remove</button>
+                </div>
+            `).join("");
+
+            // TEMPORARY: Show exact operational jurisdiction data for verification.
+            const diagnostic = document.createElement("pre");
+            diagnostic.id = "jurisdiction-debug-panel";
+            diagnostic.className = "mt-4 p-3 text-xs bg-gray-100 text-gray-900 rounded-lg whitespace-pre-wrap";
+            diagnostic.textContent = "Registration jurisdiction payload:\n" +
+                JSON.stringify(operationalJurisdictions.map(item => ({
+                    level: item.level,
+                    id: item.id,
+                    name: item.name,
+                    full_path: item.full_path
+                })), null, 2);
+            output.appendChild(diagnostic);
+        }
+
+        function addOperationalJurisdiction(index) {
+            const item = operationalSearchResults[index];
+            if (!item || !item.id || !item.level) return;
+
+            const allowedLevels = ["country", "state", "district", "taluka", "village"];
+            if (!allowedLevels.includes(item.level)) return;
+
+            if (operationalJurisdictions.some(
+                selected => selected.level === item.level &&
+                    Number(selected.id) === Number(item.id)
+            )) {
+                alert("This jurisdiction has already been selected.");
+                return;
+            }
+
+            operationalJurisdictions.push({
+                level: item.level,
+                id: Number(item.id),
+                name: item.name,
+                full_path: item.full_path
+            });
+
+            renderOperationalJurisdictions();
+
+            const search = document.getElementById("operational-jurisdiction-search");
+            const results = document.getElementById("operational-jurisdiction-results");
+            if (search) search.value = "";
+            if (results) results.innerHTML =
+                '<p class="text-sm text-gray-500">Search to add another jurisdiction.</p>';
+
+            operationalSearchResults = [];
+            operationalSearchSequence++;
+        }
+
+        function removeOperationalJurisdiction(index) {
+            if (!Number.isInteger(index) ||
+                index < 0 || index >= operationalJurisdictions.length) return;
+
+            operationalJurisdictions.splice(index, 1);
+            renderOperationalJurisdictions();
+        }
+
        function renderStep4() {
             return `
                 <div>
@@ -597,7 +1101,7 @@
                         </h2>
 
                         <p class="text-sm text-nivada-400 mt-0.5">
-                            Select your authorized geographic work hierarchy step by step.
+                            Request the geographic areas you are authorized to serve. Operational access is granted only after administrator approval.
                         </p>
                     </div>
 
@@ -607,190 +1111,48 @@
                         class="space-y-4 max-w-xl"
                     >
 
-                        <div class="bg-nivada-950/60 p-3.5 rounded-xl border border-nivada-800/80 font-mono text-xs text-nivada-400 space-y-1">
-
-                            <div class="flex items-center space-x-2 text-white font-semibold">
-                                <span class="text-accent-500">📍</span>
-                                <span>
-                                    Country:
-                                    <span class="text-nivada-200">
-                                        ${getCountryName(formData.country_id)}
-                                    </span>
-                                </span>
+                        <section class="rounded-xl border border-accent-500/30 bg-nivada-950/60 p-4 space-y-3">
+                            <div>
+                                <h3 class="text-sm font-semibold text-white">
+                                    Operational Jurisdictions
+                                </h3>
+                                <p class="text-xs text-nivada-400 mt-1">
+                                    Search and add every geographic area you are requesting permission to serve.
+                                    You can select multiple villages, talukas, districts, states or countries.
+                                    Each request requires administrator approval before assignments are allowed.
+                                </p>
                             </div>
 
-                            <div class="pl-4 border-l border-nivada-800 ml-2 space-y-1 py-1">
+                            <input
+                                id="operational-jurisdiction-search"
+                                type="search"
+                                autocomplete="off"
+                                placeholder="Search village, taluka, district, state or country..."
+                                oninput="searchOperationalJurisdictions(this.value)"
+                                class="w-full bg-nivada-900 border border-nivada-700 rounded-lg px-3 py-3 text-sm text-white placeholder-nivada-500 focus:outline-none focus:border-accent-500"
+                            />
 
-                                <div>
-                                    State:
-                                    <span class="text-nivada-200">
-                                        ${getStateName(formData.state_id)}
-                                    </span>
-                                </div>
-
-                                <div class="pl-4 border-l border-nivada-800 ml-2">
-
-                                    <div>
-                                        District:
-                                        <span class="text-nivada-200">
-                                            ${getDistrictName(formData.district_id)}
-                                        </span>
-                                    </div>
-
-                                    <div class="pl-4 border-l border-nivada-800 ml-2">
-
-                                        <div>
-                                            Taluka:
-                                            <span class="text-nivada-200">
-                                                ${getTalukaName(formData.taluka_id)}
-                                            </span>
-                                        </div>
-
-                                        <div class="pl-4 border-l border-nivada-800 ml-2">
-
-                                            <div>
-                                                Village:
-                                                <span class="text-nivada-200">
-                                                    ${getVillageName(formData.village_id)}
-                                                </span>
-                                            </div>
-
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-
-                        <div>
-                            <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1">
-                                Country
-                            </label>
-
-                            <select
-                                onchange="onCountryChange(this.value)"
-                                required
-                                class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent-500"
+                            <div
+                                id="operational-jurisdiction-results"
+                                class="max-h-64 overflow-y-auto space-y-2"
                             >
-                                <option value="">Select Country...</option>
-
-                                ${countries.map(c => `
-                                    <option
-                                        value="${c.id}"
-                                        ${String(formData.country_id) === String(c.id) ? 'selected' : ''}
-                                    >
-                                        ${c.name}
-                                    </option>
-                                `).join('')}
-                            </select>
-                        </div>
-
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                            <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1">
-                                    State
-                                </label>
-
-                                <select
-                                    onchange="onStateChange(this.value)"
-                                    ${!formData.country_id ? 'disabled' : ''}
-                                    required
-                                    class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent-500 disabled:opacity-50"
-                                >
-                                    <option value="">Select State...</option>
-
-                                    ${states.map(s => `
-                                        <option
-                                            value="${s.id}"
-                                            ${String(formData.state_id) === String(s.id) ? 'selected' : ''}
-                                        >
-                                            ${s.name}
-                                        </option>
-                                    `).join('')}
-                                </select>
+                                <p class="text-sm text-nivada-500">
+                                    Enter at least 2 characters to search.
+                                </p>
                             </div>
 
-
-                            <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1">
-                                    District
-                                </label>
-
-                                <select
-                                    onchange="onDistrictChange(this.value)"
-                                    ${!formData.state_id ? 'disabled' : ''}
-                                    required
-                                    class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent-500 disabled:opacity-50"
-                                >
-                                    <option value="">Select District...</option>
-
-                                    ${districts.map(d => `
-                                        <option
-                                            value="${d.id}"
-                                            ${String(formData.district_id) === String(d.id) ? 'selected' : ''}
-                                        >
-                                            ${d.name}
-                                        </option>
-                                    `).join('')}
-                                </select>
+                            <div class="border-t border-nivada-800 pt-3">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-2">
+                                    Selected jurisdiction requests
+                                </p>
+                                <div id="operational-jurisdiction-selected">
+                                    <p class="text-sm text-nivada-500">
+                                        No jurisdictions selected.
+                                    </p>
+                                </div>
                             </div>
+                        </section>
 
-                        </div>
-
-
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-                            <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1">
-                                    Taluka
-                                </label>
-
-                                <select
-                                    onchange="onTalukaChange(this.value)"
-                                    ${!formData.district_id ? 'disabled' : ''}
-                                    required
-                                    class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent-500 disabled:opacity-50"
-                                >
-                                    <option value="">Select Taluka...</option>
-
-                                    ${talukas.map(t => `
-                                        <option
-                                            value="${t.id}"
-                                            ${String(formData.taluka_id) === String(t.id) ? 'selected' : ''}
-                                        >
-                                            ${t.name}
-                                        </option>
-                                    `).join('')}
-                                </select>
-                            </div>
-
-
-                            <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1">
-                                    Village / Ward
-                                </label>
-
-                                <select
-                                    onchange="onVillageChange(this.value)"
-                                    ${!formData.taluka_id ? 'disabled' : ''}
-                                    required
-                                    class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent-500 disabled:opacity-50"
-                                >
-                                    <option value="">Select Village...</option>
-
-                                    ${villages.map(v => `
-                                        <option
-                                            value="${v.id}"
-                                            ${String(formData.village_id) === String(v.id) ? 'selected' : ''}
-                                        >
-                                            ${v.name}
-                                        </option>
-                                    `).join('')}
-                                </select>
-                            </div>
-                        </div>
 
 
                         <div class="pt-4 flex items-center justify-between">
@@ -800,14 +1162,14 @@
                                 onclick="goToStep(3)"
                                 class="bg-nivada-800 hover:bg-nivada-700 text-nivada-200 font-medium px-5 py-3 rounded-xl text-sm transition"
                             >
-                                ← Back
+                                Back
                             </button>
 
                             <button
                                 type="submit"
                                 class="bg-accent-600 hover:bg-accent-500 text-white font-medium px-6 py-3 rounded-xl text-sm transition shadow-lg shadow-accent-glow"
                             >
-                                Continue →
+                                Continue
                             </button>
 
                         </div>
@@ -820,21 +1182,11 @@
         function handleStep4Submit(e) {
             e.preventDefault();
         
-            const requiredFields = [
-                ["country_id", "Country"],
-                ["state_id", "State"],
-                ["district_id", "District"],
-                ["taluka_id", "Taluka"],
-                ["village_id", "Village"]
-            ];
-        
-            for (const [key, label] of requiredFields) {
-                if (!formData[key]) {
-                    alert(`Please select ${label}.`);
-                    return;
-                }
+if (!operationalJurisdictions.length) {
+                alert("Please add at least one operational jurisdiction request.");
+                return;
             }
-        
+
             completedSteps.add(4);
             currentStep = 5;
         
@@ -963,7 +1315,7 @@
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Password</label>
                             <div class="relative">
-                                <input type="${showPassword ? 'text' : 'password'}" id="input-password" required oninput="evaluatePassword(this.value)" value="${formData.password}" placeholder="••••••••••••"
+                                <input type="${showPassword ? 'text' : 'password'}" id="input-password" required oninput="evaluatePassword(this.value)" value="${formData.password}" placeholder="Enter password"
                                     class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 transition">
                                 <button type="button" onclick="togglePasswordVisibility('password')" class="absolute right-3 top-3 text-nivada-400 hover:text-white text-xs font-medium">
                                     ${showPassword ? 'Hide' : 'Show'}
@@ -974,7 +1326,7 @@
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-nivada-300 mb-1.5">Confirm Password</label>
                             <div class="relative">
-                                <input type="${showConfirmPassword ? 'text' : 'password'}" id="input-confirm-password" required oninput="formData.confirm_password = this.value" value="${formData.confirm_password}" placeholder="••••••••••••"
+                                <input type="${showConfirmPassword ? 'text' : 'password'}" id="input-confirm-password" required oninput="formData.confirm_password = this.value; evaluatePassword(formData.password)" value="${formData.confirm_password}" placeholder="Confirm password"
                                     class="w-full bg-nivada-950/80 border border-nivada-700/80 rounded-xl px-4 py-3 text-sm text-white placeholder-nivada-600 focus:outline-none focus:border-accent-500 transition">
                                 <button type="button" onclick="togglePasswordVisibility('confirm')" class="absolute right-3 top-3 text-nivada-400 hover:text-white text-xs font-medium">
                                     ${showConfirmPassword ? 'Hide' : 'Show'}
@@ -993,11 +1345,11 @@
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-xs font-medium">
-                                <div id="req-len" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">○</span><span>8+ characters</span></div>
-                                <div id="req-upper" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">○</span><span>Uppercase letter</span></div>
-                                <div id="req-lower" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">○</span><span>Lowercase letter</span></div>
-                                <div id="req-num" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">○</span><span>Number</span></div>
-                                <div id="req-spec" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">○</span><span>Special character</span></div>
+                                <div id="req-len" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">-</span><span>8+ characters</span></div>
+                                <div id="req-upper" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">-</span><span>Uppercase letter</span></div>
+                                <div id="req-lower" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">-</span><span>Lowercase letter</span></div>
+                                <div id="req-num" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">-</span><span>Number</span></div>
+                                <div id="req-spec" class="flex items-center space-x-2 text-nivada-500"><span class="text-base">-</span><span>Special character</span></div>
                             </div>
                         </div>
 
@@ -1078,10 +1430,10 @@
             if (!el) return;
             if (isValid) {
                 el.className = "flex items-center space-x-2 text-emerald-400";
-                el.children[0].innerText = "✓";
+                el.children[0].innerText = "OK";
             } else {
                 el.className = "flex items-center space-x-2 text-nivada-500";
-                el.children[0].innerText = "○";
+                el.children[0].innerText = "-";
             }
         }
 
@@ -1096,6 +1448,160 @@
         }
 
         // --- STEP 6 FORM (VERIFICATION SUMMARY) ---
+
+        const healthcareServiceTypes = [
+            "Ambulance", "Surgery", "Appointment", "Medicine"
+        ];
+
+        const healthcareProfessions = [
+            "Cardiologist & Cardiothoracic Surgeon",
+            "Dentist",
+            "Dermatologist",
+            "Diabetologist",
+            "ENT Specialist",
+            "Endocrinologist",
+            "Gastroenterologist",
+            "Gynecologist & Obstetrician",
+            "Hematologist",
+            "Infectious Disease Specialist",
+            "Nephrologist",
+            "Neurologist & Neurosurgeon",
+            "Oncologist",
+            "Ophthalmologist",
+            "Orthopedic Surgeon",
+            "Pediatrician",
+            "Plastic Surgeon",
+            "Psychiatrist",
+            "Pulmonologist",
+            "Radiologist",
+            "Rheumatologist"
+        ];
+
+        function isPublicHealthDepartment() {
+            const selected = departments.find(
+                item => String(item.id) === String(formData.department_id)
+            );
+            return (selected?.name || "").trim().toLowerCase() === "public health";
+        }
+
+        function renderHospitalRegistrationSection() {
+            if (!isPublicHealthDepartment()) return "";
+
+            return `
+                <div class="mt-6 bg-nivada-950/70 border border-accent-500/30 rounded-2xl p-5 space-y-5">
+                    <div>
+                        <h3 class="text-base font-bold text-white">Hospital Registration</h3>
+                        <p class="text-xs text-nivada-400 mt-1">
+                            Enter your hospital details. The platform administrator will verify the hospital and each service separately.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <label class="block text-xs text-nivada-300">
+                            Hospital Name *
+                            <input id="hospital-name" type="text" maxlength="200"
+                                class="mt-1 w-full bg-nivada-900 border border-nivada-700 rounded-lg px-3 py-2 text-sm text-white"
+                                placeholder="Enter hospital name">
+                        </label>
+
+                        <label class="block text-xs text-nivada-300">
+                            Hospital Contact Number *
+                            <input id="hospital-phone" type="tel"
+                                class="mt-1 w-full bg-nivada-900 border border-nivada-700 rounded-lg px-3 py-2 text-sm text-white"
+                                placeholder="+91 9876543210">
+                        </label>
+
+                        <label class="block text-xs text-nivada-300 md:col-span-2">
+                            Complete Hospital Address *
+                            <textarea id="hospital-address" rows="2" maxlength="2000"
+                                class="mt-1 w-full bg-nivada-900 border border-nivada-700 rounded-lg px-3 py-2 text-sm text-white"
+                                placeholder="Building, road, area, city, district, state and PIN code"></textarea>
+                        </label>
+
+                        <label class="block text-xs text-nivada-300">
+                            Latitude *
+                            <input id="hospital-latitude" type="number" step="any" min="-90" max="90"
+                                class="mt-1 w-full bg-nivada-900 border border-nivada-700 rounded-lg px-3 py-2 text-sm text-white"
+                                placeholder="e.g. 18.5204">
+                        </label>
+
+                        <label class="block text-xs text-nivada-300">
+                            Longitude *
+                            <input id="hospital-longitude" type="number" step="any" min="-180" max="180"
+                                class="mt-1 w-full bg-nivada-900 border border-nivada-700 rounded-lg px-3 py-2 text-sm text-white"
+                                placeholder="e.g. 73.8567">
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-nivada-200 mb-2">
+                            Hospital Registration Evidence *
+                        </label>
+                        <input id="hospital-registration-document" type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            class="block w-full text-xs text-nivada-300">
+                        <p class="text-[11px] text-nivada-500 mt-1">PDF, JPEG or PNG; maximum 10 MB.</p>
+                    </div>
+
+                    <div>
+                        <h4 class="text-sm font-semibold text-white mb-2">Hospital Services *</h4>
+                        <p class="text-xs text-nivada-400 mb-3">
+                            Select every service provided by this hospital.
+                        </p>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            ${healthcareServiceTypes.map(service => `
+                                <label class="flex items-center gap-2 bg-nivada-900 border border-nivada-700 rounded-lg p-3 text-xs text-white">
+                                    <input type="checkbox" name="hospital-service-selection"
+                                        value="${service}" onchange="toggleHospitalService('${service}', this.checked)">
+                                    ${service}
+                                </label>
+                            `).join("")}
+                        </div>
+                    </div>
+
+                    <div id="hospital-service-details" class="space-y-4">
+                        ${healthcareServiceTypes.map(service => `
+                            <div id="hospital-service-panel-${service}"
+                                class="hidden border border-nivada-700 rounded-xl p-4 space-y-3">
+                                <h4 class="text-sm font-semibold text-white">${service}</h4>
+                                <div>
+                                    <p class="text-xs text-nivada-300 mb-2">
+                                        Select the medical specialties supported by this service *
+                                    </p>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        ${healthcareProfessions.map(profession => `
+                                            <label class="flex items-start gap-2 text-[11px] text-nivada-300">
+                                                <input type="checkbox" name="hospital-profession-${service}"
+                                                    value="${profession}" disabled>
+                                                <span>${profession}</span>
+                                            </label>
+                                        `).join("")}
+                                    </div>
+                                </div>
+                                <label class="block text-xs text-nivada-300">
+                                    ${service} Evidence Document *
+                                    <input id="hospital-service-evidence-${service}" type="file"
+                                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                        disabled class="block mt-2 w-full text-xs">
+                                </label>
+                            </div>
+                        `).join("")}
+                    </div>
+                </div>
+            `;
+        }
+
+        function toggleHospitalService(service, checked) {
+            const panel = document.getElementById(`hospital-service-panel-${service}`);
+            if (!panel) return;
+
+            panel.classList.toggle("hidden", !checked);
+            panel.querySelectorAll("input").forEach(input => {
+                input.disabled = !checked;
+            });
+        }
+
         function renderStep6() {
             const deptObj = departments.find(
                 d => String(d.id) === String(formData.department_id)
@@ -1161,6 +1667,14 @@
                             </div>
                         </div>
 
+                        ${renderHospitalRegistrationSection()}
+
+                        <div class="bg-nivada-950/60 p-4 rounded-xl border border-nivada-800/80 space-y-3">
+                            <h3 class="text-sm font-semibold text-white">Supporting documents (optional)</h3>
+                            <p class="text-xs text-nivada-400">PDF, JPEG or PNG; maximum 10 MB per file. Documents are stored privately for review.</p>
+                            ${[["identity","Identity proof"],["affiliation","Government / organization proof"],["qualification","Educational qualification"],["license","Professional license / registration"]].map(([kind,label]) => `<label class="block text-xs text-nivada-300">${label}<input type="file" id="officer-document-${kind}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="block mt-1 w-full text-xs"></label>`).join("")}
+                        </div>
+
                         <!-- Authorization Checkbox & Notice -->
                         <div class="bg-nivada-950/80 p-5 rounded-2xl border border-nivada-800 space-y-4">
                             <label class="flex items-start space-x-3 cursor-pointer">
@@ -1170,7 +1684,7 @@
 
                             <div class="flex items-start space-x-3 bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl text-amber-300 text-xs">
                                 <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                                <span>Your officer account may require verification before dashboard access is fully activated.</span>
+                                <span>Your officer account will remain pending until an authorized administrator reviews it.</span>
                             </div>
                         </div>
 
@@ -1190,6 +1704,7 @@
         }
 
         function toggleAuthCheckbox(checked) {
+            step6State.authAuthorized = Boolean(checked);
             const btn = document.getElementById('final-submit-btn');
             if (checked) {
                 btn.disabled = false;
@@ -1204,9 +1719,88 @@
         async function submitOfficerRegistration() {
             if (isSubmitting) return;
 
+            captureCurrentStepState();
+
+            if (!step6State.authAuthorized) {
+                alert("Please confirm the authorization before submitting.");
+                return;
+            }
+
+            if (isPublicHealthDepartment()) {
+                const value = id => document.getElementById(id)?.value.trim() || "";
+                const selectedServices = step6State.hospital.services;
+
+                if (
+                    !value("hospital-name") ||
+                    !value("hospital-address") ||
+                    !value("hospital-phone") ||
+                    !value("hospital-latitude") ||
+                    !value("hospital-longitude")
+                ) {
+                    alert("Please complete all hospital details.");
+                    return;
+                }
+
+                if (!step6State.hospital.registrationDocument) {
+                    alert("Please upload hospital registration evidence.");
+                    return;
+                }
+
+                if (!selectedServices.length) {
+                    alert("Please select at least one hospital service.");
+                    return;
+                }
+
+                for (const service of selectedServices) {
+                    const specialties = step6State.hospital.professionsByService[service] || [];
+                    const evidence = step6State.hospital.serviceEvidence[service];
+
+                    if (!specialties.length) {
+                        alert(`Select at least one specialty for ${service}.`);
+                        return;
+                    }
+
+                    if (!evidence) {
+                        alert(`Upload evidence for ${service}.`);
+                        return;
+                    }
+                }
+            }
+
             isSubmitting = true;
 
             const form = new FormData();
+
+
+            if (isPublicHealthDepartment()) {
+                form.append("hospital_name", document.getElementById("hospital-name").value.trim());
+                form.append("hospital_address", document.getElementById("hospital-address").value.trim());
+                form.append("hospital_phone", document.getElementById("hospital-phone").value.trim());
+                form.append("hospital_latitude", document.getElementById("hospital-latitude").value.trim());
+                form.append("hospital_longitude", document.getElementById("hospital-longitude").value.trim());
+
+                const selectedServices = step6State.hospital.services;
+
+                const professionsByService = {};
+
+                for (const service of selectedServices) {
+                    form.append("hospital_services", service);
+
+                    professionsByService[service] =
+                        step6State.hospital.professionsByService[service] || [];
+
+                    const evidence = step6State.hospital.serviceEvidence[service];
+
+                    form.append("hospital_service_evidence", evidence);
+                    form.append("hospital_service_evidence_types", service);
+                }
+
+                form.append("hospital_service_professions", JSON.stringify(professionsByService));
+
+                const registrationEvidence = step6State.hospital.registrationDocument;
+
+                form.append("hospital_registration_document", registrationEvidence);
+            }
 
             form.append("name", formData.name);
             form.append("email", formData.email);
@@ -1214,13 +1808,36 @@
             form.append("employee_code", formData.employee_code);
             form.append("designation", formData.designation);
             form.append("department_id", formData.department_id);
+            form.append("profession", formData.profession);
+            form.append(
+                "healthcare_capabilities",
+                JSON.stringify(isHealthDepartment() ? formData.healthcare_capabilities : [])
+            );
             form.append("country_id", formData.country_id);
             form.append("state_id", formData.state_id);
             form.append("district_id", formData.district_id);
             form.append("taluka_id", formData.taluka_id);
             form.append("village_id", formData.village_id);
+
+            form.append(
+                "jurisdiction_requests",
+                JSON.stringify(
+                    operationalJurisdictions.map(item => ({
+                        level: item.level,
+                        id: Number(item.id)
+                    }))
+                )
+            );
+
             form.append("password", formData.password);
             form.append("confirm_password", formData.confirm_password);
+            for (const kind of ["identity", "affiliation", "qualification", "license"]) {
+                const file = step6State.supportingDocuments[kind];
+                if (file) {
+                    form.append("documents", file);
+                    form.append("document_types", kind);
+                }
+            }
 
             try {
                 const response = await fetch("/officer/register", {
@@ -1256,11 +1873,11 @@
                 if (!el) continue;
                 if (i < stepIndex) {
                     el.className = "flex items-center space-x-2 text-emerald-400";
-                    el.children[0].innerText = "✓";
+                    el.children[0].innerText = "OK";
                 } else if (i === stepIndex) {
                     el.className = "flex items-center space-x-2 text-accent-400 font-semibold";
                     el.children[0].className = "animate-spin";
-                    el.children[0].innerText = "⚡";
+                    el.children[0].innerText = "!";
                 }
             }
         }
@@ -1322,3 +1939,9 @@
     </script>
 </body>
 </html>
+
+
+
+
+
+

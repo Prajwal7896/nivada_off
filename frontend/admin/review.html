@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIVIX | Officer Registration Approval</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a2d;--panel2:#182239;--line:#26334d;--text:#edf2ff;--muted:#91a0bb;--accent:#6d8cff;--green:#25c58b;--red:#ff647c;--amber:#f4b84e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
+header{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5%;background:#0e1628}
+.brand{font-size:21px;font-weight:800;letter-spacing:1px}.brand span{color:var(--accent)}
+main{max-width:1250px;margin:35px auto;padding:0 22px}
+h1{font-size:29px;margin:0 0 8px}.sub{color:var(--muted);margin-bottom:27px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:24px}
+.stat,.toolbar,.officer{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.stat{padding:20px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:29px;margin-top:8px}
+.toolbar{padding:16px;display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;margin-bottom:20px}
+input,select,textarea{width:100%;background:#0d1527;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:11px;font:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+button{border:0;border-radius:8px;padding:10px 15px;font-weight:700;cursor:pointer;color:white;background:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}.refresh{background:#263653}
+#message{margin:15px 0;color:var(--muted);min-height:22px}.error{color:var(--red)!important}.success{color:var(--green)!important}
+.list{display:grid;gap:14px}.officer{padding:20px}
+.top{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}
+.name{font-size:18px;font-weight:750}.email{color:var(--muted);font-size:13px;margin-top:5px}
+.status{font-size:12px;border-radius:20px;padding:6px 10px;background:#29354d;color:#cbd6ed;white-space:nowrap}
+.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.detail{background:var(--panel2);padding:11px;border-radius:9px;min-width:0}
+.detail small{display:block;color:var(--muted);margin-bottom:5px}.detail strong{overflow-wrap:anywhere}
+.docs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 15px}.docs a{color:#9db2ff;font-size:13px}
+textarea{min-height:65px;resize:vertical;margin:8px 0}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.approve{background:#168b67}.reject{background:#bd4058}.review{background:#9b7029}.resubmit{background:#52658a}
+.empty{padding:35px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:14px;color:var(--muted)}
+@media(max-width:750px){.stats{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}.details{grid-template-columns:1fr 1fr}header{padding:0 18px}}
+</style>
+</head>
+<body>
+<header><div class="brand">CIVIX <span>ADMIN</span></div><div style="display:flex;align-items:center;gap:16px">
+<span>Officer Registration Control</span>
+<button onclick="logout()" style="background:#bd4058">Logout</button>
+</div></header>
+<main>
+<h1>Officer Registration Approvals</h1>
+<div class="sub">Review and approve registrations from every department and profession.</div>
+<div class="stats">
+<div class="stat"><small>Total registrations in queue</small><strong id="total">â€”</strong></div>
+<div class="stat"><small>Pending approvals</small><strong id="pending">â€”</strong></div>
+<div class="stat"><small>Rejected / resubmission</small><strong id="other">â€”</strong></div>
+</div>
+<div class="toolbar">
+<input id="search" placeholder="Search name, email or employee code..." oninput="render()">
+<select id="department" onchange="render()"><option value="">All departments</option></select>
+<select id="profession" onchange="render()"><option value="">All professions</option></select>
+<button class="refresh" onclick="load()">Refresh</button>
+</div>
+<div id="message">Loading officer registrations...</div>
+<div class="list" id="officers"></div>
+
+<style>
+.hospital-section{margin-top:42px;border-top:1px solid #29364a;padding-top:28px}
+.hospital-section h2{font-size:23px;margin-bottom:8px}
+.hospital-section .section-sub{color:#9aa9bd;margin-bottom:20px}
+.hospital-card{background:#111d2e;border:1px solid #30415a;border-radius:14px;padding:22px;margin:18px 0}
+.hospital-card h3{font-size:20px;margin:0 0 8px}
+.hospital-meta{color:#aab8cb;line-height:1.8;margin:12px 0}
+.hospital-services{margin-top:20px;padding-top:14px;border-top:1px solid #30415a}
+.service-card{background:#17253a;border:1px solid #354964;border-radius:10px;padding:16px;margin:12px 0}
+.service-card h4{margin:0 0 10px;font-size:16px}
+.hospital-docs{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.hospital-docs a{color:#8ecbff;text-decoration:none;overflow-wrap:anywhere}
+.hospital-docs a:hover{text-decoration:underline}
+.hospital-remarks{width:100%;min-height:65px;margin:10px 0;padding:10px;border-radius:8px;background:#0c1727;color:#fff;border:1px solid #40536d}
+.hospital-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hospital-actions button{padding:9px 13px;border:0;border-radius:7px;cursor:pointer;color:white;background:#36516f}
+.hospital-actions .approve{background:#16845d}
+.hospital-actions .reject{background:#b83e55}
+.hospital-actions .review{background:#9a7026}
+.hospital-actions .resubmit{background:#6653a5}
+.hospital-message{margin:12px 0}
+.hospital-empty{padding:20px;color:#aab8cb;background:#111d2e;border-radius:10px}
+</style>
+
+<style>
+.healthcare-capability-section{margin-top:42px;border-top:1px solid #29364a;padding-top:28px}
+.healthcare-capability-section h2{font-size:23px;margin-bottom:8px}
+.healthcare-capability-section .section-sub{color:#9aa9bd;margin-bottom:20px}
+.capability-card{background:#111d2e;border:1px solid #30415a;border-radius:14px;padding:20px;margin:14px 0}
+.capability-card h3{margin:0 0 5px}
+.capability-row{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin:10px 0}
+.capability-message{color:#aab8cb;margin:10px 0}
+.capability-empty{padding:20px;color:#aab8cb;background:#111d2e;border-radius:10px}
+@media(max-width:650px){.capability-row{grid-template-columns:1fr}.capability-row button{width:100%}}
+</style>
+
+<section class="healthcare-capability-section">
+ <h2>Healthcare Officer Capabilities</h2>
+ <div class="section-sub">Manage verified profession and service pairs for approved Health and Public Health officers. Only save qualifications that have been verified.</div>
+ <button class="refresh" onclick="load()">Refresh Officers</button>
+ <div id="capabilityMessage" class="capability-message">Loading approved healthcare officers...</div>
+ <div id="healthcareOfficers"></div>
+</section>
+
+<style>
+.jurisdiction-section{margin-top:42px;border-top:1px solid #29364a;padding-top:28px}
+.jurisdiction-section h2{font-size:23px;margin-bottom:8px}
+.jurisdiction-sub{color:#9aa9bd;margin-bottom:18px}
+.jurisdiction-toolbar{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}
+.jurisdiction-toolbar select{max-width:230px}
+.jurisdiction-list{display:grid;gap:13px}
+.jurisdiction-card{background:#111d2e;border:1px solid #30415a;border-radius:12px;padding:19px}
+.jurisdiction-card .details{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jurisdiction-card .jurisdiction-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.jurisdiction-card .jurisdiction-actions button{min-width:90px}
+.jurisdiction-card .reason{margin-top:10px;color:#aab8cb;overflow-wrap:anywhere}
+.jurisdiction-empty{padding:22px;background:#111d2e;border-radius:10px;color:#aab8cb}
+.jurisdiction-message{margin:12px 0;color:#aab8cb;min-height:20px}
+@media(max-width:650px){.jurisdiction-card .details{grid-template-columns:1fr}}
+</style>
+
+<section class="jurisdiction-section">
+ <h2>Officer Jurisdiction Approvals</h2>
+ <div class="jurisdiction-sub">
+  Review operational jurisdictions requested by officers. Only approved jurisdictions can authorize complaint assignments.
+ </div>
+ <div class="jurisdiction-toolbar">
+  <select id="jurisdictionStatus" onchange="loadJurisdictions()">
+   <option value="pending">Pending approvals</option>
+   <option value="approved">Approved</option>
+   <option value="rejected">Rejected</option>
+   <option value="revoked">Revoked</option>
+   <option value="all">All jurisdictions</option>
+  </select>
+  <button class="refresh" onclick="loadJurisdictions()">Refresh Jurisdictions</button>
+ </div>
+ <div id="jurisdictionMessage" class="jurisdiction-message">Loading jurisdiction requests...</div>
+ <div id="jurisdictionList" class="jurisdiction-list"></div>
+</section>
+<section class="hospital-section">
+ <h2>Hospital &amp; Service Verification</h2>
+ <div class="section-sub">Review hospital registration evidence and verify each submitted service independently.</div>
+ <button class="refresh" onclick="loadHospitals()">Refresh Hospitals</button>
+ <div id="hospitalMessage" class="hospital-message">Loading hospital registrations...</div>
+ <div id="hospitals"></div>
+</section>
+
+<style>
+.water-monitoring-section{margin-top:42px;border-top:1px solid #29364a;padding-top:28px}
+.water-monitoring-section h2{font-size:23px;margin-bottom:8px}
+.water-monitoring-sub{color:#9aa9bd;margin-bottom:18px}
+.water-alert-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:15px 0}
+.water-alert-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.water-alert-stat{background:#111d2e;border:1px solid #30415a;border-radius:12px;padding:16px}
+.water-alert-stat small{color:#aab8cb}
+.water-alert-stat strong{display:block;font-size:25px;margin-top:7px}
+.water-alert-table-wrap{overflow-x:auto;border:1px solid #30415a;border-radius:12px}
+.water-alert-table{width:100%;border-collapse:collapse;min-width:750px}
+.water-alert-table th,.water-alert-table td{padding:13px;text-align:left;border-bottom:1px solid #29364a}
+.water-alert-table th{background:#17253a;color:#b9c8df}
+.water-alert-table td{color:#e4ebf8}
+.water-alert-empty{padding:22px;background:#111d2e;border-radius:10px;color:#aab8cb}
+@media(max-width:700px){.water-alert-stats{grid-template-columns:1fr 1fr}}
+</style>
+<section class="water-monitoring-section">
+    <h2>Water Village Monitoring</h2>
+    <div class="water-monitoring-sub">
+        Review generated village-level Water alerts, seasonal thresholds and alert history.
+    </div>
+    <div class="water-alert-toolbar">
+        <button type="button" class="refresh" onclick="loadWaterAlerts()">Refresh Water Alerts</button>
+        <span id="waterAlertMessage" class="email">Loading Water alert history...</span>
+    </div>
+    <div class="water-alert-stats">
+        <div class="water-alert-stat"><small>Total alerts</small><strong id="waterTotal">?</strong></div>
+        <div class="water-alert-stat"><small>Flood</small><strong id="waterFlood">?</strong></div>
+        <div class="water-alert-stat"><small>Lack of Water</small><strong id="waterLack">?</strong></div>
+        <div class="water-alert-stat"><small>Overflow / Pollution</small><strong id="waterOther">?</strong></div>
+    </div>
+    <div id="waterAlerts" class="water-alert-empty">Loading alerts...</div>
+</section>
+
+<style>
+.electricity-provider-section{margin-top:42px;border-top:1px solid #29364a;padding-top:28px}
+.electricity-provider-section h2{font-size:23px;margin-bottom:8px}
+.electricity-provider-sub{color:#9aa9bd;margin-bottom:18px;line-height:1.6}
+.electricity-admin-panel{background:#111d2e;border:1px solid #30415a;border-radius:14px;padding:20px;margin:16px 0}
+.electricity-admin-panel h3{margin:0 0 14px}
+.electricity-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.electricity-form-grid .full{grid-column:1/-1}
+.electricity-admin-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.electricity-admin-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.electricity-admin-toolbar select{max-width:220px}
+.electricity-admin-list{display:grid;gap:12px;margin-top:14px}
+.electricity-admin-card{background:#17253a;border:1px solid #354964;border-radius:11px;padding:17px}
+.electricity-admin-card .top{align-items:center}
+.electricity-admin-card .meta{color:#aab8cb;line-height:1.8;margin:12px 0;overflow-wrap:anywhere}
+.electricity-admin-card a{color:#9db2ff;overflow-wrap:anywhere}
+.electricity-admin-message{margin:12px 0;color:#aab8cb;min-height:20px}
+.electricity-admin-empty{padding:20px;background:#111d2e;border-radius:10px;color:#aab8cb}
+.electricity-admin-card .status.pending{background:#59451f;color:#ffdb91}
+.electricity-admin-card .status.verified{background:#174b3c;color:#8ce3bf}
+.electricity-admin-card .status.rejected{background:#582b39;color:#ff9cad}
+@media(max-width:650px){.electricity-form-grid{grid-template-columns:1fr}.electricity-form-grid .full{grid-column:auto}}
+</style>
+
+<section class="electricity-provider-section">
+ <h2>Electricity Provider Management</h2>
+ <div class="electricity-provider-sub">
+  Register official electricity providers and verify their identity before activating their service-area coverage.
+  Only verified providers with verified geographic coverage can be offered to citizens.
+ </div>
+
+ <div class="electricity-admin-panel">
+  <h3>Register Electricity Provider</h3>
+  <div class="electricity-form-grid">
+   <input id="electricityProviderName" maxlength="180" placeholder="Official provider name" required>
+   <input id="electricityProviderWebsite" type="url" placeholder="Official HTTPS website URL" required>
+   <input id="electricityProviderPhone" maxlength="50" placeholder="Customer-care phone (optional)">
+   <input id="electricityProviderEmail" type="email" maxlength="255" placeholder="Customer-care email (optional)">
+   <input id="electricityProviderEvidence" class="full" type="url" placeholder="HTTPS evidence/source URL" required>
+  </div>
+  <div class="electricity-admin-actions">
+   <button type="button" class="approve" onclick="createElectricityProvider()">Submit Provider for Verification</button>
+  </div>
+  <div id="electricityProviderCreateMessage" class="electricity-admin-message"></div>
+ </div>
+
+ <div class="electricity-admin-panel">
+  <h3>Provider Catalogue</h3>
+  <div class="electricity-admin-toolbar">
+   <select id="electricityProviderStatus" onchange="loadElectricityProviders()">
+    <option value="pending">Pending providers</option>
+    <option value="verified">Verified providers</option>
+    <option value="rejected">Rejected providers</option>
+    <option value="all">All providers</option>
+   </select>
+   <button type="button" class="refresh" onclick="loadElectricityProviders()">Refresh Providers</button>
+  </div>
+  <div id="electricityProviderMessage" class="electricity-admin-message">Provider catalogue not loaded.</div>
+  <div id="electricityProviderList" class="electricity-admin-list"></div>
+ </div>
+
+ <div class="electricity-admin-panel">
+  <h3>Add Geographic Coverage</h3>
+  <div class="electricity-provider-sub">
+   Select an existing provider, choose exactly one geographic level, search for a location, and submit supporting evidence.
+   Coverage remains pending until approved.
+  </div>
+  <div class="electricity-form-grid">
+   <select id="electricityCoverageProvider">
+    <option value="">Select provider</option>
+   </select>
+   <select id="electricityCoverageLevel" onchange="resetElectricityCoverageLocation()">
+    <option value="">Select coverage level</option>
+    <option value="country">Country</option>
+    <option value="state">State</option>
+    <option value="district">District</option>
+    <option value="taluka">Taluka</option>
+    <option value="village">Village</option>
+   </select>
+   <input id="electricityCoverageSearch" type="search" placeholder="Search geography (minimum 2 characters)">
+   <button type="button" class="refresh" onclick="searchElectricityCoverageLocations()">Search Locations</button>
+   <select id="electricityCoverageLocation" class="full">
+    <option value="">Select a searched location</option>
+   </select>
+   <input id="electricityCoverageEvidence" class="full" type="url" placeholder="HTTPS evidence/source URL for this service area">
+  </div>
+  <div class="electricity-admin-actions">
+   <button type="button" class="approve" onclick="createElectricityCoverage()">Submit Coverage for Verification</button>
+  </div>
+  <div id="electricityCoverageCreateMessage" class="electricity-admin-message"></div>
+ </div>
+
+ <div class="electricity-admin-panel">
+  <h3>Geographic Coverage Reviews</h3>
+  <div class="electricity-admin-toolbar">
+   <select id="electricityCoverageStatus" onchange="loadElectricityCoverages()">
+    <option value="pending">Pending coverage</option>
+    <option value="verified">Verified coverage</option>
+    <option value="rejected">Rejected coverage</option>
+    <option value="all">All coverage</option>
+   </select>
+   <button type="button" class="refresh" onclick="loadElectricityCoverages()">Refresh Coverage</button>
+  </div>
+  <div id="electricityCoverageMessage" class="electricity-admin-message">Coverage records not loaded.</div>
+  <div id="electricityCoverageList" class="electricity-admin-list"></div>
+ </div>
+</section>
+</main>
+<script>
+let officers=[];
+let healthcareOfficers=[];
+let healthcareProfessions=[];
+let healthcareServices=[];
+let csrfToken=null;
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"â€”").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function message(text,type=""){ $("message").className=type; $("message").textContent=text; }
+async function getToken(){
+ if(csrfToken)return csrfToken;
+ const response=await fetch("/api/csrf-token",{credentials:"same-origin"});
+ if(!response.ok)throw new Error("Unable to obtain security token. Please log in again.");
+ const data=await response.json();
+ csrfToken=data.csrf_token||data.token||data.csrfToken;
+ if(!csrfToken)throw new Error("CSRF token was not found in the server response.");
+ return csrfToken;
+}
+async function api(url,options={}){
+ const token=await getToken();
+ const response=await fetch(url,{...options,credentials:"same-origin",headers:{
+  ...(options.headers||{}),"X-CSRF-Token":token
+ }});
+ const text=await response.text();
+ let data={};
+ try{data=text?JSON.parse(text):{};}catch{data={detail:text};}
+ if(!response.ok)throw new Error(data.detail||data.message||("Request failed: "+response.status));
+ return data;
+}
+function fillFilters(){
+ const departments=[...new Set(officers.map(o=>o.department).filter(Boolean))].sort();
+ const professions=[...new Set(officers.map(o=>o.profession).filter(Boolean))].sort();
+ $("department").innerHTML='<option value="">All departments</option>'+departments.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");
+ $("profession").innerHTML='<option value="">All professions</option>'+professions.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");
+}
+function render(){
+ const q=$("search").value.trim().toLowerCase();
+ const dep=$("department").value,prof=$("profession").value;
+ const filtered=officers.filter(o=>{
+  const hay=[o.name,o.email,o.employee_code,o.department,o.profession].join(" ").toLowerCase();
+  return (!q||hay.includes(q))&&(!dep||o.department===dep)&&(!prof||o.profession===prof);
+ });
+ $("total").textContent=officers.length;
+ $("pending").textContent=officers.filter(o=>String(o.status).toLowerCase()==="pending").length;
+ $("other").textContent=officers.filter(o=>["rejected","resubmission required"].includes(String(o.status).toLowerCase())).length;
+ if(!filtered.length){
+  $("officers").innerHTML='<div class="empty">No officer registrations match your filters.</div>';
+  return;
+ }
+ $("officers").innerHTML=filtered.map(o=>{
+  const docs=(o.documents||[]).map(d=>'<a target="_blank" rel="noopener" href="/api/admin/officers/'+encodeURIComponent(o.id)+'/documents/'+encodeURIComponent(d.id)+'">'+esc(d.type||"Document")+': '+esc(d.name)+'</a>').join("");
+  return '<article class="officer"><div class="top"><div><div class="name">'+esc(o.name)+'</div><div class="email">'+esc(o.email)+'</div></div><span class="status">'+esc(o.status)+'</span></div>'+
+  '<div class="details"><div class="detail"><small>Department</small><strong>'+esc(o.department)+'</strong></div><div class="detail"><small>Profession</small><strong>'+esc(o.profession)+'</strong></div><div class="detail"><small>Employee code</small><strong>'+esc(o.employee_code)+'</strong></div></div>'+
+  (docs?'<div class="docs">'+docs+'</div>':'<div class="email">No documents attached.</div>')+
+  '<label class="email" for="remarks-'+o.id+'">Admin remarks</label><textarea id="remarks-'+o.id+'" placeholder="Enter remarks (required for rejection or resubmission)..."></textarea>'+
+  '<div class="actions"><button class="approve" onclick="submitReview('+o.id+',\'Approved\')">Approve</button><button class="reject" onclick="submitReview('+o.id+',\'Rejected\')">Reject</button><button class="review" onclick="submitReview('+o.id+',\'Under Review\')">Under Review</button><button class="resubmit" onclick="submitReview('+o.id+',\'Resubmission Required\')">Request Resubmission</button></div></article>';
+ }).join("");
+}
+async function submitReview(id,status){
+ const remarks=$("remarks-"+id).value.trim();
+ if((status==="Rejected"||status==="Resubmission Required")&&!remarks){
+  message("Please enter remarks before rejecting or requesting resubmission.","error");return;
+ }
+ if(!confirm("Confirm officer status: "+status+"?"))return;
+ try{
+  message("Submitting review...");
+  const body=new URLSearchParams({status,remarks});
+  await api("/api/admin/officers/"+id+"/verification",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+  message("Officer registration updated successfully.","success");
+  await load();
+ }catch(e){message(e.message,"error");}
+}
+function capabilityMessage(text,type=""){
+ const el=$("capabilityMessage");
+ el.className="capability-message "+type;
+ el.textContent=text;
+}
+
+function capabilityOptions(values,selected){
+ return values.map(value=>'<option value="'+esc(value)+'" '+(value===selected?'selected':'')+'>'+esc(value)+'</option>').join("");
+}
+
+function addCapabilityRow(officerId,profession="",service=""){
+ const container=$("capability-rows-"+officerId);
+ if(!container)return;
+ const row=document.createElement("div");
+ row.className="capability-row";
+ row.innerHTML=
+  '<select class="capability-profession"><option value="">Select profession</option>'+
+  capabilityOptions(healthcareProfessions,profession)+'</select>'+
+  '<select class="capability-service"><option value="">Select service</option>'+
+  capabilityOptions(healthcareServices,service)+'</select>'+
+  '<button type="button" class="reject" onclick="this.parentElement.remove()">Remove</button>';
+ container.appendChild(row);
+}
+
+function renderHealthcareOfficers(){
+ if(!healthcareOfficers.length){
+  $("healthcareOfficers").innerHTML='<div class="capability-empty">No approved Health or Public Health officers found.</div>';
+  return;
+ }
+ $("healthcareOfficers").innerHTML=healthcareOfficers.map(officer=>{
+  const rows=(officer.capabilities||[]).map(pair=>
+   '<div class="capability-row">'+
+   '<select class="capability-profession"><option value="">Select profession</option>'+
+   capabilityOptions(healthcareProfessions,pair.profession)+'</select>'+
+   '<select class="capability-service"><option value="">Select service</option>'+
+   capabilityOptions(healthcareServices,pair.service)+'</select>'+
+   '<button type="button" class="reject" onclick="this.parentElement.remove()">Remove</button>'+
+   '</div>'
+  ).join("");
+  return '<article class="capability-card">'+
+   '<h3>'+esc(officer.name)+'</h3>'+
+   '<div class="email">'+esc(officer.email)+' Â· '+esc(officer.department)+' Â· Officer ID: '+esc(officer.id)+'</div>'+
+   '<div id="capability-rows-'+officer.id+'">'+rows+'</div>'+
+   '<div class="actions">'+
+   '<button type="button" class="refresh" onclick="addCapabilityRow('+officer.id+')">Add Pair</button>'+
+   '<button type="button" class="approve" onclick="saveHealthcareCapabilities('+officer.id+')">Save Capabilities</button>'+
+   '</div>'+
+   '</article>';
+ }).join("");
+}
+
+async function saveHealthcareCapabilities(officerId){
+ const container=$("capability-rows-"+officerId);
+ if(!container)return;
+ const rows=[...container.querySelectorAll(".capability-row")];
+ const capabilities=rows.map(row=>({
+  profession:row.querySelector(".capability-profession").value,
+  service:row.querySelector(".capability-service").value
+ }));
+ if(!capabilities.length||capabilities.some(pair=>!pair.profession||!pair.service)){
+  capabilityMessage("Every officer must have at least one complete profession and service pair.","error");
+  return;
+ }
+ const keys=capabilities.map(pair=>pair.profession+"|||"+pair.service);
+ if(new Set(keys).size!==keys.length){
+  capabilityMessage("Duplicate profession and service pairs are not allowed.","error");
+  return;
+ }
+ if(!confirm("Save these verified healthcare capabilities for officer "+officerId+"?"))return;
+ try{
+  capabilityMessage("Saving healthcare capabilities...");
+  await api("/api/admin/officers/"+officerId+"/healthcare-capabilities",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({capabilities})
+  });
+  capabilityMessage("Healthcare capabilities saved successfully.","success");
+  await load();
+ }catch(e){
+  capabilityMessage("Unable to save capabilities: "+e.message,"error");
+ }
+}
+
+let hospitals=[];
+
+function hospitalMessage(text,type=""){
+ const el=$("hospitalMessage");
+ el.className="hospital-message "+type;
+ el.textContent=text;
+}
+
+function renderHospitalDocuments(documents){
+ if(!Array.isArray(documents)||!documents.length){
+  return '<div class="email">No evidence documents uploaded.</div>';
+ }
+ return '<div class="hospital-docs">'+documents.map(d=>
+  '<a href="'+esc(d.download_url)+'" target="_blank" rel="noopener">'+
+  esc(d.type)+' ? '+esc(d.name)+'</a>'
+ ).join("")+'</div>';
+}
+
+function renderHospitals(){
+ if(!hospitals.length){
+  $("hospitals").innerHTML='<div class="hospital-empty">No hospital registrations found.</div>';
+  return;
+ }
+
+ const pendingHospitals = hospitals.filter(h => {
+  const hospitalApproved =
+   String(h.verification_status || "").trim().toLowerCase() === "approved";
+
+  const services = Array.isArray(h.services) ? h.services : [];
+  const allServicesVerified = services.length > 0 && services.every(s =>
+   String(s.verification_status || "").trim().toLowerCase() === "verified"
+  );
+
+  return !(hospitalApproved && allServicesVerified);
+ });
+
+ $("hospitals").innerHTML=pendingHospitals.map(h=>{
+  const officer=h.registered_officer;
+  const officerInfo=officer
+   ? esc(officer.name)+' ? '+esc(officer.email)+' ? '+esc(officer.employee_code)+' ? '+esc(officer.phone)+' ? '+esc(officer.department)
+   : 'No registering officer information available';
+
+  const services=Array.isArray(h.services)?h.services:[];
+  const serviceHtml=services.length?services.map(s=>
+   '<div class="service-card">'+
+    '<h4>'+esc(s.service_type)+' ? '+esc(s.verification_status)+'</h4>'+
+    '<div class="hospital-meta">'+
+     '<div><strong>Description:</strong> '+esc(s.description)+'</div>'+
+     '<div><strong>Specialties:</strong> '+esc((s.professions||[]).join(", ")||"None specified")+'</div>'+
+     '<div><strong>Availability:</strong> '+esc(s.availability)+'</div>'+
+     '<div><strong>Verification remarks:</strong> '+esc(s.verification_remarks||"?")+'</div>'+
+    '</div>'+
+    '<strong>Service evidence</strong>'+
+    renderHospitalDocuments(s.evidence)+
+    '<label for="service-remarks-'+s.id+'">Service review remarks</label>'+
+    '<textarea class="hospital-remarks" id="service-remarks-'+s.id+'" placeholder="Enter remarks for this service..."></textarea>'+
+    '<div class="hospital-actions">'+
+     '<button class="approve" onclick="submitServiceReview('+s.id+',\'Verified\')">Verify Service</button>'+
+     '<button class="review" onclick="submitServiceReview('+s.id+',\'Under Review\')">Under Review</button>'+
+     '<button class="reject" onclick="submitServiceReview('+s.id+',\'Rejected\')">Reject Service</button>'+
+     '<button onclick="submitServiceReview('+s.id+',\'Pending\')">Set Pending</button>'+
+    '</div>'+
+   '</div>'
+  ).join(""):'<div class="email">No services registered.</div>';
+
+  return '<article class="hospital-card">'+
+   '<h3>'+esc(h.name)+'</h3>'+
+   '<div class="hospital-meta">'+
+    '<div><strong>Address:</strong> '+esc(h.address)+'</div>'+
+    '<div><strong>Phone:</strong> '+esc(h.phone)+'</div>'+
+    '<div><strong>Coordinates:</strong> '+esc(h.latitude)+', '+esc(h.longitude)+'</div>'+
+    '<div><strong>Hospital status:</strong> '+esc(h.verification_status)+'</div>'+
+    '<div><strong>Registered by:</strong> '+officerInfo+'</div>'+
+   '</div>'+
+   '<strong>Facility registration evidence</strong>'+
+   renderHospitalDocuments(h.facility_evidence)+
+   '<label for="hospital-remarks-'+h.id+'">Hospital review remarks</label>'+
+   '<textarea class="hospital-remarks" id="hospital-remarks-'+h.id+'" placeholder="Enter hospital review remarks..."></textarea>'+
+   '<div class="hospital-actions">'+
+    '<button class="approve" onclick="submitHospitalReview('+h.id+',\'Approved\')">Approve Hospital</button>'+
+    '<button class="review" onclick="submitHospitalReview('+h.id+',\'Under Review\')">Under Review</button>'+
+    '<button class="reject" onclick="submitHospitalReview('+h.id+',\'Rejected\')">Reject Hospital</button>'+
+    '<button class="resubmit" onclick="submitHospitalReview('+h.id+',\'Resubmission Required\')">Request Resubmission</button>'+
+   '</div>'+
+   '<div class="hospital-services"><h4>Registered Services ('+services.length+')</h4>'+serviceHtml+'</div>'+
+  '</article>';
+ }).join("");
+}
+
+async function loadHospitals(){
+ try{
+  hospitalMessage("Loading hospital registrations...");
+  const data=await api("/api/admin/hospitals");
+  hospitals=Array.isArray(data)?data:[];
+  renderHospitals();
+  hospitalMessage("Loaded "+hospitals.length+" hospital registrations.","success");
+ }catch(e){
+  hospitalMessage("Unable to load hospitals: "+e.message,"error");
+ }
+}
+
+async function submitHospitalReview(id,status){
+ const remarks=$("hospital-remarks-"+id).value.trim();
+ if(["Rejected","Resubmission Required"].includes(status)&&!remarks){
+  hospitalMessage("Remarks are required for rejection or resubmission.","error");
+  return;
+ }
+ if(!confirm("Confirm hospital status: "+status+"?"))return;
+
+ try{
+  hospitalMessage("Submitting hospital review...");
+  await api("/api/admin/hospitals/"+id+"/verification",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({status,remarks})
+  });
+  hospitalMessage("Hospital review updated successfully.","success");
+  await loadHospitals();
+loadWaterAlerts();
+ }catch(e){
+  hospitalMessage("Hospital review failed: "+e.message,"error");
+ }
+}
+
+async function submitServiceReview(id,status){
+ const remarks=$("service-remarks-"+id).value.trim();
+ if(status==="Rejected"&&!remarks){
+  hospitalMessage("Remarks are required when rejecting a service.","error");
+  return;
+ }
+ if(!confirm("Confirm service status: "+status+"?"))return;
+
+ try{
+  hospitalMessage("Submitting service review...");
+  await api("/api/admin/hospital-services/"+id+"/verification",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({status,remarks})
+  });
+  hospitalMessage("Service review updated successfully.","success");
+  await loadHospitals();
+ }catch(e){
+  hospitalMessage("Service review failed: "+e.message,"error");
+ }
+}
+
+
+let waterAlertsData = [];
+
+async function loadWaterAlerts(){
+    const status = $("waterAlertMessage");
+    try {
+        status.textContent = "Loading Water village alerts...";
+        const data = await api("/api/admin/water-village-alerts");
+        waterAlertsData = Array.isArray(data.alerts) ? data.alerts : [];
+
+        const count = subtype =>
+            waterAlertsData.filter(a => a.subtype === subtype).length;
+
+        $("waterTotal").textContent = waterAlertsData.length;
+        $("waterFlood").textContent = count("Flood");
+        $("waterLack").textContent = count("Lack of Water");
+        $("waterOther").textContent =
+            count("Water Overflow") + count("Water Pollution");
+
+        if (!waterAlertsData.length) {
+            $("waterAlerts").className = "water-alert-empty";
+            $("waterAlerts").textContent =
+                "No Water village alerts have been generated yet.";
+            status.textContent = "No alert records found.";
+            return;
+        }
+
+        const rows = waterAlertsData.map(alert => {
+            const date = alert.created_at
+                ? new Date(alert.created_at).toLocaleString()
+                : "Unavailable";
+
+            return '<tr>' +
+                '<td>' + esc(alert.village) + '</td>' +
+                '<td>' + esc(alert.taluka || "?") + '</td>' +
+                '<td>' + esc(alert.subtype) + '</td>' +
+                '<td>' + esc(alert.season) + '</td>' +
+                '<td>' + esc(alert.season_year) + '</td>' +
+                '<td>' + esc(alert.complaint_count) + '</td>' +
+                '<td>' + esc(date) + '</td>' +
+                '</tr>';
+        }).join("");
+
+        $("waterAlerts").className = "water-alert-table-wrap";
+        $("waterAlerts").innerHTML =
+            '<table class="water-alert-table">' +
+            '<thead><tr>' +
+            '<th>Village</th><th>Taluka</th><th>Subtype</th>' +
+            '<th>Season</th><th>Year</th><th>Complaints</th><th>Alert Date</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table>';
+
+        status.textContent =
+            "Loaded " + waterAlertsData.length + " alert records.";
+    } catch (error) {
+        status.textContent = "Unable to load Water alerts: " + error.message;
+        $("waterAlerts").className = "water-alert-empty";
+        $("waterAlerts").textContent = error.message;
+    }
+}
+
+async function loadJurisdictions(){
+ const status=$("jurisdictionStatus").value;
+ const messageEl=$("jurisdictionMessage");
+ const list=$("jurisdictionList");
+
+ messageEl.className="jurisdiction-message";
+ messageEl.textContent="Loading "+status+" jurisdiction requests...";
+ try{
+  const data=await api("/api/admin/officer-jurisdictions?status="+encodeURIComponent(status));
+  const items=Array.isArray(data.items)?data.items:[];
+  if(!items.length){
+   list.innerHTML='<div class="jurisdiction-empty">No jurisdiction requests found for this status.</div>';
+   messageEl.textContent="0 jurisdiction requests found.";
+   return;
+  }
+
+  list.innerHTML=items.map(item=>{
+   const level=String(item.jurisdiction?.level||"").toUpperCase();
+   const location=esc(item.jurisdiction?.location_name||("Location ID "+item.jurisdiction?.location_id));
+   const officer=esc(item.officer?.username||("Officer #"+item.officer?.id));
+   const email=esc(item.officer?.email);
+   const department=esc(item.officer?.department_id);
+   const verification=esc(item.officer?.verification_status);
+   const currentStatus=String(item.approval_status||"").toLowerCase();
+   const created=item.created_at?new Date(item.created_at).toLocaleString():"Unavailable";
+   const reason=item.rejection_reason
+    ?'<div class="reason"><strong>Recorded reason:</strong> '+esc(item.rejection_reason)+'</div>'
+    :"";
+
+   let actions="";
+   if(currentStatus==="pending"){
+    actions='<button class="approve" onclick="decideJurisdiction('+Number(item.jurisdiction_id)+',\'approve\')">Approve</button>'+
+     '<button class="reject" onclick="decideJurisdiction('+Number(item.jurisdiction_id)+',\'reject\')">Reject</button>';
+   }else if(currentStatus==="approved"){
+    actions='<button class="reject" onclick="decideJurisdiction('+Number(item.jurisdiction_id)+',\'revoke\')">Revoke</button>';
+   }else if(currentStatus==="rejected"||currentStatus==="revoked"){
+    actions='<button class="review" onclick="decideJurisdiction('+Number(item.jurisdiction_id)+',\'reopen\')">Reopen</button>';
+   }
+
+   return '<article class="jurisdiction-card">'+
+    '<div class="top"><div><div class="name">'+officer+'</div><div class="email">'+email+'</div></div>'+
+    '<span class="status">'+esc(currentStatus.toUpperCase())+'</span></div>'+
+    '<div class="details">'+
+     '<div class="detail"><small>Jurisdiction level</small><strong>'+esc(level)+'</strong></div>'+
+     '<div class="detail"><small>Requested location</small><strong>'+location+'</strong></div>'+
+     '<div class="detail"><small>Department ID</small><strong>'+department+'</strong></div>'+
+     '<div class="detail"><small>Officer verification</small><strong>'+verification+'</strong></div>'+
+     '<div class="detail"><small>Request date</small><strong>'+esc(created)+'</strong></div>'+
+     '<div class="detail"><small>Jurisdiction ID</small><strong>'+esc(item.jurisdiction_id)+'</strong></div>'+
+    '</div>'+reason+
+    (actions?'<div class="jurisdiction-actions">'+actions+'</div>':'')+
+   '</article>';
+  }).join("");
+
+  messageEl.textContent="Loaded "+items.length+" jurisdiction requests.";
+ }catch(error){
+  list.innerHTML='<div class="jurisdiction-empty">Unable to load jurisdiction requests.</div>';
+  messageEl.textContent=error.message;
+ }
+}
+
+async function decideJurisdiction(id,action){
+ let reason="";
+ if(action==="reject"||action==="revoke"||action==="reopen"){
+  reason=prompt("Enter the reason for "+action+"ing this jurisdiction request:");
+  if(reason===null)return;
+  reason=reason.trim();
+  if(!reason){
+   $("jurisdictionMessage").textContent="A reason is required for this action.";
+   return;
+  }
+ }
+ if(!confirm("Confirm "+action+" for jurisdiction request #"+id+"?"))return;
+
+ try{
+  $("jurisdictionMessage").textContent="Submitting jurisdiction decision...";
+  await api("/api/admin/officer-jurisdictions/"+encodeURIComponent(id)+"/decision",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({action,reason})
+  });
+  $("jurisdictionMessage").textContent="Jurisdiction decision saved.";
+  await loadJurisdictions();
+ }catch(error){
+  $("jurisdictionMessage").textContent="Decision failed: "+error.message;
+ }
+}
+async function logout(){
+ if(!confirm("Are you sure you want to logout?")) return;
+ try{
+  await api("/officer/logout",{method:"POST"});
+  window.location.href="/officer/login";
+ }catch(e){
+  message("Logout failed: "+e.message,"error");
+ }
+}
+let electricityProviders = [];
+let electricityCoverages = [];
+
+function electricityAdminMessage(id, text, type="") {
+    const el = $(id);
+    if (!el) return;
+    el.className = "electricity-admin-message " + type;
+    el.textContent = text;
+}
+
+function electricityStatusBadge(status) {
+    const value = String(status || "unknown").toLowerCase();
+    return '<span class="status ' + esc(value) + '">' +
+        esc(value.toUpperCase()) + '</span>';
+}
+
+async function loadElectricityProviders() {
+    const list = $("electricityProviderList");
+    const filter = $("electricityProviderStatus").value;
+
+    try {
+        electricityAdminMessage(
+            "electricityProviderMessage",
+            "Loading provider catalogue..."
+        );
+
+        const data = await api(
+            "/api/admin/electricity/providers?status=all&limit=500"
+        );
+
+        electricityProviders = Array.isArray(data.items) ? data.items : [];
+
+        const providerSelect = $("electricityCoverageProvider");
+        const previous = providerSelect.value;
+
+        const selectable = electricityProviders.filter(
+            item => item.verification_status !== "rejected"
+        );
+
+        providerSelect.innerHTML =
+            '<option value="">Select provider</option>' +
+            selectable.map(item =>
+                '<option value="' + Number(item.id) + '">' +
+                esc(item.name) + ' (' +
+                esc(item.verification_status) + ')</option>'
+            ).join("");
+
+        if (selectable.some(item => String(item.id) === previous)) {
+            providerSelect.value = previous;
+        }
+
+        const visible = filter === "all"
+            ? electricityProviders
+            : electricityProviders.filter(
+                item => item.verification_status === filter
+            );
+
+        if (!visible.length) {
+            list.innerHTML =
+                '<div class="electricity-admin-empty">No providers found for this filter.</div>';
+        } else {
+            list.innerHTML = visible.map(item => {
+                const id = Number(item.id);
+                const actions =
+                    item.verification_status === "pending"
+                    ? '<button class="approve" onclick="decideElectricityProvider(' +
+                      id + ',\'approve\')">Verify Provider</button>' +
+                      '<button class="reject" onclick="decideElectricityProvider(' +
+                      id + ',\'reject\')">Reject Provider</button>'
+                    : item.verification_status === "verified"
+                    ? '<button class="reject" onclick="decideElectricityProvider(' +
+                      id + ',\'reject\')">Revoke Provider Verification</button>'
+                    : "";
+
+                return '<article class="electricity-admin-card">' +
+                    '<div class="top"><strong>' + esc(item.name) +
+                    '</strong>' + electricityStatusBadge(
+                        item.verification_status
+                    ) + '</div>' +
+                    '<div class="meta">' +
+                    '<div>Provider ID: ' + id + '</div>' +
+                    '<div>Website: <a href="' + esc(item.website_url) +
+                    '" target="_blank" rel="noopener noreferrer">Open official website</a></div>' +
+                    '<div>Customer care: ' +
+                    esc(item.customer_care_phone || "Not provided") + '</div>' +
+                    '<div>Email: ' +
+                    esc(item.customer_care_email || "Not provided") + '</div>' +
+                    '<div>Evidence: <a href="' + esc(item.evidence_url) +
+                    '" target="_blank" rel="noopener noreferrer">Review evidence</a></div>' +
+                    '<div>Verified at: ' +
+                    esc(item.verified_at || "Not verified") + '</div>' +
+                    '</div>' +
+                    '<div class="electricity-admin-actions">' +
+                    actions + '</div></article>';
+            }).join("");
+        }
+
+        electricityAdminMessage(
+            "electricityProviderMessage",
+            "Loaded " + electricityProviders.length + " provider records.",
+            "success"
+        );
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityProviderMessage",
+            "Provider loading failed: " + error.message,
+            "error"
+        );
+    }
+}
+
+async function createElectricityProvider() {
+    const name = $("electricityProviderName").value.trim();
+    const website = $("electricityProviderWebsite").value.trim();
+    const phone = $("electricityProviderPhone").value.trim();
+    const email = $("electricityProviderEmail").value.trim();
+    const evidence = $("electricityProviderEvidence").value.trim();
+
+    if (!name || !website || !evidence) {
+        electricityAdminMessage(
+            "electricityProviderCreateMessage",
+            "Provider name, official website and evidence URL are required.",
+            "error"
+        );
+        return;
+    }
+
+    if (!confirm("Submit this provider for administrator verification?")) {
+        return;
+    }
+
+    try {
+        electricityAdminMessage(
+            "electricityProviderCreateMessage",
+            "Submitting provider..."
+        );
+
+        await api("/api/admin/electricity/providers", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                name,
+                website_url: website,
+                customer_care_phone: phone || null,
+                customer_care_email: email || null,
+                evidence_url: evidence
+            })
+        });
+
+        $("electricityProviderName").value = "";
+        $("electricityProviderWebsite").value = "";
+        $("electricityProviderPhone").value = "";
+        $("electricityProviderEmail").value = "";
+        $("electricityProviderEvidence").value = "";
+
+        electricityAdminMessage(
+            "electricityProviderCreateMessage",
+            "Provider submitted for verification.",
+            "success"
+        );
+
+        await loadElectricityProviders();
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityProviderCreateMessage",
+            error.message,
+            "error"
+        );
+    }
+}
+
+async function decideElectricityProvider(id, action) {
+    if (!confirm(
+        "Confirm " + action + " for electricity provider #" + id + "?"
+    )) return;
+
+    try {
+        electricityAdminMessage(
+            "electricityProviderMessage",
+            "Submitting provider decision..."
+        );
+
+        await api(
+            "/api/admin/electricity/providers/" +
+            encodeURIComponent(id) + "/decision",
+            {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({action})
+            }
+        );
+
+        await loadElectricityProviders();
+        await loadElectricityCoverages();
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityProviderMessage",
+            "Provider decision failed: " + error.message,
+            "error"
+        );
+    }
+}
+
+function resetElectricityCoverageLocation() {
+    $("electricityCoverageLocation").innerHTML =
+        '<option value="">Select a searched location</option>';
+}
+
+async function searchElectricityCoverageLocations() {
+    const level = $("electricityCoverageLevel").value;
+    const query = $("electricityCoverageSearch").value.trim();
+    const select = $("electricityCoverageLocation");
+
+    resetElectricityCoverageLocation();
+
+    if (!level) {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Select a geographic level first.",
+            "error"
+        );
+        return;
+    }
+
+    if (query.length < 2 || query.length > 100) {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Search text must contain between 2 and 100 characters.",
+            "error"
+        );
+        return;
+    }
+
+    try {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Searching geography..."
+        );
+
+        const data = await api(
+            "/api/geography/search?q=" + encodeURIComponent(query)
+        );
+
+        const results = Array.isArray(data.results) ? data.results : [];
+
+        const matches = results.filter(
+            item => item.level === level &&
+                Number.isInteger(Number(item.id))
+        );
+
+        if (!matches.length) {
+            electricityAdminMessage(
+                "electricityCoverageCreateMessage",
+                "No matching " + level + " locations found. Try another search.",
+                "error"
+            );
+            return;
+        }
+
+        select.innerHTML =
+            '<option value="">Select a searched location</option>' +
+            matches.map(item =>
+                '<option value="' + Number(item.id) + '">' +
+                esc(item.full_path || item.name) + '</option>'
+            ).join("");
+
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Found " + matches.length + " matching locations. Select one.",
+            "success"
+        );
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Geography search failed: " + error.message,
+            "error"
+        );
+    }
+}
+
+async function createElectricityCoverage() {
+    const providerId = Number($("electricityCoverageProvider").value);
+    const level = $("electricityCoverageLevel").value;
+    const locationId = Number($("electricityCoverageLocation").value);
+    const evidence = $("electricityCoverageEvidence").value.trim();
+
+    if (!Number.isSafeInteger(providerId) || providerId <= 0 ||
+        !["country", "state", "district", "taluka", "village"].includes(level) ||
+        !Number.isSafeInteger(locationId) || locationId <= 0 ||
+        !evidence) {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Select a provider, level, searched location and evidence URL.",
+            "error"
+        );
+        return;
+    }
+
+    if (!confirm(
+        "Submit this provider's " + level +
+        " coverage for verification?"
+    )) return;
+
+    try {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Submitting geographic coverage..."
+        );
+
+        await api(
+            "/api/admin/electricity/providers/" +
+            encodeURIComponent(providerId) + "/coverages",
+            {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    jurisdiction_level: level,
+                    location_id: locationId,
+                    evidence_url: evidence
+                })
+            }
+        );
+
+        $("electricityCoverageEvidence").value = "";
+        resetElectricityCoverageLocation();
+
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            "Coverage submitted for verification.",
+            "success"
+        );
+
+        await loadElectricityCoverages();
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityCoverageCreateMessage",
+            error.message,
+            "error"
+        );
+    }
+}
+
+async function loadElectricityCoverages() {
+    const list = $("electricityCoverageList");
+    const filter = $("electricityCoverageStatus").value;
+
+    try {
+        electricityAdminMessage(
+            "electricityCoverageMessage",
+            "Loading geographic coverage..."
+        );
+
+        const data = await api(
+            "/api/admin/electricity/provider-coverages?status=all&limit=500"
+        );
+
+        electricityCoverages = Array.isArray(data.items)
+            ? data.items : [];
+
+        const visible = filter === "all"
+            ? electricityCoverages
+            : electricityCoverages.filter(
+                item => item.verification_status === filter
+            );
+
+        if (!visible.length) {
+            list.innerHTML =
+                '<div class="electricity-admin-empty">No coverage records found for this filter.</div>';
+        } else {
+            list.innerHTML = visible.map(item => {
+                const id = Number(item.id);
+
+                let actions = "";
+                if (item.verification_status === "pending") {
+                    actions =
+                        '<button class="approve" onclick="decideElectricityCoverage(' +
+                        id + ',\'approve\')">Approve Coverage</button>' +
+                        '<button class="reject" onclick="decideElectricityCoverage(' +
+                        id + ',\'reject\')">Reject Coverage</button>';
+                } else if (item.verification_status === "verified") {
+                    actions =
+                        '<button class="reject" onclick="decideElectricityCoverage(' +
+                        id + ',\'reject\')">Revoke Coverage</button>';
+                }
+
+                return '<article class="electricity-admin-card">' +
+                    '<div class="top"><strong>' +
+                    esc(item.provider_name) + '</strong>' +
+                    electricityStatusBadge(item.verification_status) +
+                    '</div>' +
+                    '<div class="meta">' +
+                    '<div>Coverage ID: ' + id + '</div>' +
+                    '<div>Provider ID: ' + Number(item.provider_id) + '</div>' +
+                    '<div>Provider verification: ' +
+                    esc(item.provider_verification_status) + '</div>' +
+                    '<div>Geographic level: ' +
+                    esc(item.jurisdiction_level) + '</div>' +
+                    '<div>Location: ' +
+                    esc(item.location_name || "Unavailable") + '</div>' +
+                    '<div>Location ID: ' +
+                    Number(item.location_id) + '</div>' +
+                    '<div>Evidence: <a href="' +
+                    esc(item.evidence_url) +
+                    '" target="_blank" rel="noopener noreferrer">Review evidence</a></div>' +
+                    '<div>Reviewed at: ' +
+                    esc(item.reviewed_at || "Not reviewed") + '</div>' +
+                    '</div>' +
+                    '<div class="electricity-admin-actions">' +
+                    actions + '</div></article>';
+            }).join("");
+        }
+
+        electricityAdminMessage(
+            "electricityCoverageMessage",
+            "Loaded " + electricityCoverages.length + " coverage records.",
+            "success"
+        );
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityCoverageMessage",
+            "Coverage loading failed: " + error.message,
+            "error"
+        );
+    }
+}
+
+async function decideElectricityCoverage(id, action) {
+    if (!confirm(
+        "Confirm " + action + " for coverage #" + id + "?"
+    )) return;
+
+    try {
+        electricityAdminMessage(
+            "electricityCoverageMessage",
+            "Submitting coverage decision..."
+        );
+
+        await api(
+            "/api/admin/electricity/provider-coverages/" +
+            encodeURIComponent(id) + "/decision",
+            {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({action})
+            }
+        );
+
+        await loadElectricityCoverages();
+    } catch (error) {
+        electricityAdminMessage(
+            "electricityCoverageMessage",
+            "Coverage decision failed: " + error.message,
+            "error"
+        );
+    }
+}
+
+async function load(){
+ try{
+  message("Loading all officer registrations...");
+  const data=await api("/api/admin/review-queue");
+  officers=Array.isArray(data.officers)?data.officers:[];
+  healthcareOfficers=Array.isArray(data.healthcare_officers)?data.healthcare_officers:[];
+  healthcareProfessions=Array.isArray(data.healthcare_professions)?data.healthcare_professions:[];
+  healthcareServices=Array.isArray(data.healthcare_services)?data.healthcare_services:[];
+  fillFilters();render();renderHealthcareOfficers();
+   loadJurisdictions();
+  capabilityMessage("Loaded "+healthcareOfficers.length+" approved healthcare officers.","success");
+  message("Loaded "+officers.length+" officer registrations across all departments.","success");
+ }catch(e){message(e.message,"error");}
+}
+load();
+loadHospitals();
+loadElectricityProviders();
+loadElectricityCoverages();
+</script>
+</body>
+</html>
+
+
+
+

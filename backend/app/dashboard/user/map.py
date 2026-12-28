@@ -204,6 +204,151 @@ def get_geography_location(
         "name": "All Locations"
     }
 
+
+
+@router.get("/api/user/geography/search")
+def search_user_geography(
+    request: Request,
+    q: str,
+    db: Session = Depends(get_db)
+):
+    get_current_user(request)
+
+    query_text = q.strip()
+
+    if len(query_text) < 2:
+        return {"results": [], "count": 0}
+
+    if len(query_text) > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Search query must be 100 characters or fewer"
+        )
+
+    pattern = f"%{query_text}%"
+    results = []
+
+    def add_result(level, item, country=None, state=None,
+                   district=None, taluka=None, village=None):
+        names = {
+            "village": village.name if village else None,
+            "taluka": taluka.name if taluka else None,
+            "district": district.name if district else None,
+            "state": state.name if state else None,
+            "country": country.name if country else None,
+        }
+
+        ids = {
+            "village_id": village.id if village else None,
+            "taluka_id": taluka.id if taluka else None,
+            "district_id": district.id if district else None,
+            "state_id": state.id if state else None,
+            "country_id": country.id if country else None,
+        }
+
+        hierarchy = [
+            names[key]
+            for key in ("country", "state", "district", "taluka", "village")
+            if names[key]
+        ]
+
+        results.append({
+            "id": item.id,
+            "level": level,
+            "name": item.name,
+            **ids,
+            **names,
+            "full_path": " → ".join(hierarchy)
+        })
+
+    # Countries
+    for country in (
+        db.query(Country)
+        .filter(Country.name.ilike(pattern))
+        .order_by(Country.name.asc())
+        .limit(20)
+        .all()
+    ):
+        add_result("country", country, country=country)
+
+    # States
+    state_rows = (
+        db.query(State, Country)
+        .join(Country, Country.id == State.country_id)
+        .filter(State.name.ilike(pattern))
+        .order_by(State.name.asc())
+        .limit(20)
+        .all()
+    )
+    for state, country in state_rows:
+        add_result("state", state, country=country, state=state)
+
+    # Districts
+    district_rows = (
+        db.query(District, State, Country)
+        .join(State, State.id == District.state_id)
+        .join(Country, Country.id == State.country_id)
+        .filter(District.name.ilike(pattern))
+        .order_by(District.name.asc())
+        .limit(20)
+        .all()
+    )
+    for district, state, country in district_rows:
+        add_result(
+            "district", district,
+            country=country, state=state, district=district
+        )
+
+    # Talukas
+    taluka_rows = (
+        db.query(Taluka, District, State, Country)
+        .join(District, District.id == Taluka.district_id)
+        .join(State, State.id == District.state_id)
+        .join(Country, Country.id == State.country_id)
+        .filter(Taluka.name.ilike(pattern))
+        .order_by(Taluka.name.asc())
+        .limit(20)
+        .all()
+    )
+    for taluka, district, state, country in taluka_rows:
+        add_result(
+            "taluka", taluka,
+            country=country, state=state,
+            district=district, taluka=taluka
+        )
+
+    # Villages
+    village_rows = (
+        db.query(Village, Taluka, District, State, Country)
+        .join(Taluka, Taluka.id == Village.taluka_id)
+        .join(District, District.id == Taluka.district_id)
+        .join(State, State.id == District.state_id)
+        .join(Country, Country.id == State.country_id)
+        .filter(Village.name.ilike(pattern))
+        .order_by(Village.name.asc())
+        .limit(20)
+        .all()
+    )
+    for village, taluka, district, state, country in village_rows:
+        add_result(
+            "village", village,
+            country=country, state=state,
+            district=district, taluka=taluka, village=village
+        )
+
+    results.sort(key=lambda item: (
+        item["name"].casefold(),
+        item["level"],
+        item["full_path"].casefold()
+    ))
+
+    results = results[:20]
+
+    return {
+        "results": results,
+        "count": len(results)
+    }
+
 @router.get("/api/user/geography")
 def get_geography(
     request: Request,

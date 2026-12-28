@@ -1,10 +1,10 @@
-
+﻿
 from fastapi import APIRouter, Form, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from backend.app.db.db import get_db
-from backend.app.db.model import Admin
+from backend.app.db.model import Admin, Department
 from backend.app.security.rate_limit import limiter
 from backend.app.security.password import (
     hash_password,
@@ -34,7 +34,7 @@ def officer_login(
             status_code=303
         )
 
-    if admin.role != "officer":
+    if admin.role not in {"officer", "admin", "platform_admin"}:
         return RedirectResponse(
             url="/officer/login?error=unauthorized",
             status_code=303
@@ -47,6 +47,22 @@ def officer_login(
 
     request.session.clear()
     request.session["admin_id"] = admin.id
+
+    if admin.role in {"admin", "platform_admin"}:
+        request.session["platform_admin"] = True
+        return RedirectResponse(url="/admin/dashboard", status_code=303)
+
+    if admin.verification_status != "Approved":
+        request.session.clear()
+        return RedirectResponse(url="/officer/login?error=verification", status_code=303)
+
+    department = db.get(Department, admin.department_id) if admin.department_id else None
+
+    if department and (department.name or "").strip().casefold() == "waste management":
+        return RedirectResponse(
+            url="/officer/dashboard",
+            status_code=303
+        )
 
     return RedirectResponse(
         url="/officer/dashboard",
@@ -62,3 +78,5 @@ def officer_logout(request: Request):
         url="/officer/login",
         status_code=303
     )
+
+

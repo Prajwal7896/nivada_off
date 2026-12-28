@@ -76,7 +76,21 @@
                 scroll-behavior: auto !important;
             }
         }
-    </style>
+    
+        .profile-location-select {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(51, 65, 85, 0.8);
+            color: #e2e8f0;
+            font-size: 0.875rem;
+        }
+        .profile-location-select:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+</style>
 </head>
 <body class="bg-nivada-bg text-slate-100 font-sans min-h-screen relative overflow-x-hidden selection:bg-sky-500 selection:text-white">
 
@@ -306,6 +320,47 @@
                             <p id="phoneError" class="text-xs text-rose-400 hidden mt-1"><i class="fa-solid fa-circle-exclamation mr-1"></i> Please enter a valid phone number.</p>
                         </div>
 
+                        <!-- Citizen Village -->
+                        <div class="space-y-3 border-t border-slate-800 pt-5">
+                            <div>
+                                <h4 class="text-sm font-semibold text-white">Village Information</h4>
+                                <p class="text-xs text-slate-400 mt-1">Select your registered village to receive local government alerts.</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="profileCountry" class="block text-xs text-slate-400 mb-1">Country</label>
+                                    <select id="profileCountry" onchange="onProfileCountryChange()" disabled class="profile-location-select">
+                                        <option value="">Select country</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="profileState" class="block text-xs text-slate-400 mb-1">State</label>
+                                    <select id="profileState" onchange="onProfileStateChange()" disabled class="profile-location-select">
+                                        <option value="">Select state</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="profileDistrict" class="block text-xs text-slate-400 mb-1">District</label>
+                                    <select id="profileDistrict" onchange="onProfileDistrictChange()" disabled class="profile-location-select">
+                                        <option value="">Select district</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="profileTaluka" class="block text-xs text-slate-400 mb-1">Taluka</label>
+                                    <select id="profileTaluka" onchange="onProfileTalukaChange()" disabled class="profile-location-select">
+                                        <option value="">Select taluka</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="profileVillage" class="block text-xs text-slate-400 mb-1">Village</label>
+                                    <select id="profileVillage" disabled class="profile-location-select">
+                                        <option value="">Select village</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-500">Village selection is optional. Only a verified village selection is used for village-level alerts.</p>
+                        </div>
+
                         <!-- Action Buttons -->
                         <div id="formActionButtons" class="hidden pt-4 flex items-center justify-end space-x-3 border-t border-slate-800">
                             <button type="button" onclick="cancelEditMode()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-300 transition-colors">
@@ -505,6 +560,7 @@
                 document.getElementById("fullNameInput").value = name;
                 document.getElementById("emailInput").value = email;
                 document.getElementById("phoneInput").value = phone;
+                await loadGeographySelection(currentUser);
 
                 const role = currentUser.role || "citizen";
 
@@ -586,11 +642,130 @@
             });
         }
 
+        async function fetchProfileGeography(params = {}) {
+            const query = new URLSearchParams(params);
+            const response = await fetch(
+                "/api/user/geography" + (query.toString() ? "?" + query : ""),
+                { credentials: "same-origin" }
+            );
+            if (!response.ok) throw new Error("Could not load location options");
+            return response.json();
+        }
+
+        function setProfileOptions(id, items, selectedId, enabled) {
+            const select = document.getElementById(id);
+            const labels = {
+                profileCountry: "Select country",
+                profileState: "Select state",
+                profileDistrict: "Select district",
+                profileTaluka: "Select taluka",
+                profileVillage: "Select village"
+            };
+
+            select.innerHTML = "";
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = labels[id];
+            select.appendChild(placeholder);
+
+            (items || []).forEach(item => {
+                const option = document.createElement("option");
+                option.value = item.id;
+                option.textContent = item.name;
+                select.appendChild(option);
+            });
+
+            select.value = selectedId == null ? "" : String(selectedId);
+            select.disabled = !enabled;
+        }
+
+        async function loadGeographySelection(profile = {}) {
+            const countryData = await fetchProfileGeography();
+            setProfileOptions("profileCountry", countryData.countries,
+                profile.country_id, isEditing);
+
+            let data;
+            if (profile.country_id) {
+                data = await fetchProfileGeography({ country_id: profile.country_id });
+                setProfileOptions("profileState", data.states, profile.state_id, isEditing);
+            } else {
+                setProfileOptions("profileState", [], null, false);
+            }
+
+            if (profile.state_id) {
+                data = await fetchProfileGeography({ state_id: profile.state_id });
+                setProfileOptions("profileDistrict", data.districts, profile.district_id, isEditing);
+            } else {
+                setProfileOptions("profileDistrict", [], null, false);
+            }
+
+            if (profile.district_id) {
+                data = await fetchProfileGeography({ district_id: profile.district_id });
+                setProfileOptions("profileTaluka", data.talukas, profile.taluka_id, isEditing);
+            } else {
+                setProfileOptions("profileTaluka", [], null, false);
+            }
+
+            if (profile.taluka_id) {
+                data = await fetchProfileGeography({ taluka_id: profile.taluka_id });
+                setProfileOptions("profileVillage", data.villages, profile.village_id, isEditing);
+            } else {
+                setProfileOptions("profileVillage", [], null, false);
+            }
+        }
+
+        async function onProfileCountryChange() {
+            const countryId = document.getElementById("profileCountry").value;
+            setProfileOptions("profileState", [], null, false);
+            setProfileOptions("profileDistrict", [], null, false);
+            setProfileOptions("profileTaluka", [], null, false);
+            setProfileOptions("profileVillage", [], null, false);
+            if (!countryId) return;
+
+            const data = await fetchProfileGeography({ country_id: countryId });
+            setProfileOptions("profileState", data.states, null, true);
+        }
+
+        async function onProfileStateChange() {
+            const stateId = document.getElementById("profileState").value;
+            setProfileOptions("profileDistrict", [], null, false);
+            setProfileOptions("profileTaluka", [], null, false);
+            setProfileOptions("profileVillage", [], null, false);
+            if (!stateId) return;
+
+            const data = await fetchProfileGeography({ state_id: stateId });
+            setProfileOptions("profileDistrict", data.districts, null, true);
+        }
+
+        async function onProfileDistrictChange() {
+            const districtId = document.getElementById("profileDistrict").value;
+            setProfileOptions("profileTaluka", [], null, false);
+            setProfileOptions("profileVillage", [], null, false);
+            if (!districtId) return;
+
+            const data = await fetchProfileGeography({ district_id: districtId });
+            setProfileOptions("profileTaluka", data.talukas, null, true);
+        }
+
+        async function onProfileTalukaChange() {
+            const talukaId = document.getElementById("profileTaluka").value;
+            setProfileOptions("profileVillage", [], null, false);
+            if (!talukaId) return;
+
+            const data = await fetchProfileGeography({ taluka_id: talukaId });
+            setProfileOptions("profileVillage", data.villages, null, true);
+        }
+
         function toggleEditMode() {
             isEditing = true;
             originalValues = {
                 name: currentUser.username,
-                phone: currentUser.phone || ""
+                phone: currentUser.phone || "",
+                country_id: currentUser.country_id,
+                state_id: currentUser.state_id,
+                district_id: currentUser.district_id,
+                taluka_id: currentUser.taluka_id,
+                village_id: currentUser.village_id
             };
 
             const nameInput = document.getElementById('fullNameInput');
@@ -601,6 +776,11 @@
 
             nameInput.removeAttribute('readonly');
             phoneInput.removeAttribute('readonly');
+            ["profileCountry", "profileState", "profileDistrict",
+             "profileTaluka", "profileVillage"].forEach(id => {
+                const element = document.getElementById(id);
+                if (element.options.length > 1) element.disabled = false;
+            });
             nameInput.focus();
 
             actionButtons.classList.remove('hidden');
@@ -615,6 +795,7 @@
             document.getElementById('phoneInput').value = originalValues.phone;
             document.getElementById('fullNameInput').setAttribute('readonly', true);
             document.getElementById('phoneInput').setAttribute('readonly', true);
+            loadGeographySelection(originalValues).catch(console.error);
 
             document.getElementById('formActionButtons').classList.add('hidden');
             document.getElementById('editBadge').classList.add('hidden');
@@ -677,7 +858,10 @@
                     credentials: "same-origin",
                     body: JSON.stringify({
                         username: name,
-                        phone: phone
+                        phone: phone,
+                        village_id: document.getElementById("profileVillage").value
+                            ? Number(document.getElementById("profileVillage").value)
+                            : null
                     })
                 });
 
@@ -936,4 +1120,4 @@
         }
     </script>
 </body>
-</html>
+</html>\n

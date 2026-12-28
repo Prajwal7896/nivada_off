@@ -45,6 +45,11 @@ from backend.app.dashboard.user.map import router as map_router
 from backend.app.dashboard.user.insights import router as insights_router
 
 from backend.app.dashboard.officer.officer_dashboard import router as officer_dashboard_router
+from backend.app.healthcare.api import router as healthcare_router
+from backend.app.healthcare.ambulance_api import router as ambulance_router
+from backend.app.admin.review import router as admin_review_router
+from backend.app.waste.routes import router as waste_router
+from backend.app.assistant.api import router as assistant_router
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -154,7 +159,9 @@ async def csrf_protection(request, call_next):
         "/user/login",
         "/officer/login",
         "/user/register",
-        "/officer/register"
+        "/officer/register",
+        "/waste/driver/login",
+        "/waste/driver/register"
     }
 
     if request.method not in safe_methods:
@@ -163,9 +170,10 @@ async def csrf_protection(request, call_next):
 
             user_id = request.session.get("user_id")
             officer_id = request.session.get("admin_id")
+            driver_id = request.session.get("driver_id")
 
-            # Protect authenticated user and officer operations.
-            if user_id or officer_id:
+            # Protect authenticated user, officer, and driver operations.
+            if user_id or officer_id or driver_id:
 
                 try:
                     validate_csrf_token(request)
@@ -241,6 +249,11 @@ app.include_router(officer_dashboard_router)
 
 app.include_router(map_router)
 app.include_router(insights_router)
+app.include_router(healthcare_router)
+app.include_router(ambulance_router)
+app.include_router(admin_review_router)
+app.include_router(waste_router)
+app.include_router(assistant_router)
 
 
 # Health check
@@ -270,4 +283,5 @@ if __name__ == "__main__":
         host="127.0.0.1",
         port=8000
     )
+
 

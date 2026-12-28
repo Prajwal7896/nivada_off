@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NIVADA â€” Officer Command Dashboard</title>
+    <title>NIVADA Ã¢â‚¬â€ Officer Command Dashboard</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -53,6 +53,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 
     <style>
         @media (prefers-reduced-motion: reduce) {
@@ -169,40 +171,45 @@
                           class="ml-auto bg-blue-500/20 text-blue-400 text-xs px-2 py-0.5 rounded-full font-mono">0</span>
                 </a>
 
-                <a href="#map"
-                   onclick="switchTab('map')"
-                   class="nav-link flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white"
-                   data-tab="map">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7">
-                        </path>
-                    </svg>
-                    <span>Jurisdiction Map</span>
+
+
+
+                <div id="water-queues-nav" class="hidden pt-3 pb-1">
+                    <p class="px-3 text-[10px] uppercase tracking-widest text-cyan-400 font-semibold">Water Supply Queues</p>
+                    <a href="#water-flood" onclick="switchWaterQueue('Flood'); return false;" data-tab="water-queue" data-water-subtype="Flood" class="nav-link block px-3.5 py-2 rounded-xl text-sm text-nivada-300 hover:bg-white/5">Flood</a>
+                    <a href="#water-lack" onclick="switchWaterQueue('Lack of Water'); return false;" data-tab="water-queue" data-water-subtype="Lack of Water" class="nav-link block px-3.5 py-2 rounded-xl text-sm text-nivada-300 hover:bg-white/5">Lack of Water</a>
+                    <a href="#water-overflow" onclick="switchWaterQueue('Water Overflow'); return false;" data-tab="water-queue" data-water-subtype="Water Overflow" class="nav-link block px-3.5 py-2 rounded-xl text-sm text-nivada-300 hover:bg-white/5">Water Overflow</a>
+                    <a href="#water-pollution" onclick="switchWaterQueue('Water Pollution'); return false;" data-tab="water-queue" data-water-subtype="Water Pollution" class="nav-link block px-3.5 py-2 rounded-xl text-sm text-nivada-300 hover:bg-white/5">Water Pollution</a>
+                </div>
+
+                <a id="waste-driver-applications-nav-link"
+                   href="/waste/officer/dashboard"
+                   class="nav-link hidden flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white">
+                    <span>Driver Applications</span>
                 </a>
 
-                <a href="#escalations"
-                   onclick="switchTab('escalations')"
-                   class="nav-link flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white"
-                   data-tab="escalations">
+                <a href="#healthcare"
+                   id="healthcare-nav-link"
+                   onclick="switchTab('healthcare')"
+                   class="nav-link hidden flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white"
+                   data-tab="healthcare">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
-                        </path>
+                              d="M12 4v16m8-8H4"></path>
                     </svg>
-                    <span>Escalations</span>
+                    <span>Hospital &amp; Services</span>
                 </a>
 
-                <a href="#notifications"
-                   onclick="switchTab('notifications')"
-                   class="nav-link flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white"
-                   data-tab="notifications">
+                <a href="#healthcare-reviews"
+                   id="healthcare-reviews-nav-link"
+                   onclick="switchTab('healthcare-reviews')"
+                   class="nav-link hidden flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white"
+                   data-tab="healthcare-reviews">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
-                        </path>
+                              d="M9 12l2 2 4-4m5.5-1A8.5 8.5 0 1112 3.5"></path>
                     </svg>
-                    <span>Notifications</span>
+                    <span>Healthcare Reviews</span>
                 </a>
 
                 <a href="#profile"
@@ -215,6 +222,16 @@
                         </path>
                     </svg>
                     <span>Officer Profile</span>
+                </a>
+
+                <a href="/hospital/portal"
+                   id="hospital-portal-nav-link"
+                   class="nav-link hidden flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-nivada-300 hover:bg-white/5 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01M14 9v.01M14 12v.01M14 15v.01"/>
+                    </svg>
+                    <span>Hospital Portal</span>
                 </a>
 
             </nav>
@@ -287,14 +304,6 @@
 
             <div class="flex items-center space-x-4">
 
-                <button onclick="toggleNotificationsModal()"
-                        class="relative p-2 rounded-xl bg-white/5 hover:bg-white/10 text-nivada-300 hover:text-white border border-white/10 transition-all">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
-                        </path>
-                    </svg>
-                </button>
 
                 <div class="hidden sm:flex items-center space-x-3 pl-3 border-l border-white/10">
                     <img id="header-officer-avatar"
@@ -353,7 +362,7 @@
 
                             <p class="text-xs text-nivada-400">
                                 <span id="card-officer-designation">Officer</span>
-                                â€¢
+                                Ã¢â‚¬Â¢
                                 <span id="card-officer-dept">Department</span>
                                 (Emp:
                                 <span id="card-officer-code"
@@ -440,17 +449,7 @@
                     <span class="text-[10px] text-amber-400">Work underway</span>
                 </div>
 
-                <div class="glass-panel p-4 rounded-2xl border border-white/10">
-                    <span class="text-xs text-nivada-400">Due Soon</span>
-                    <div id="kpi-duesoon" class="text-2xl font-bold text-white font-mono mt-2">0</div>
-                    <span class="text-[10px] text-orange-400">SLA data unavailable</span>
-                </div>
 
-                <div class="glass-panel p-4 rounded-2xl border border-white/10">
-                    <span class="text-xs text-red-400">Overdue</span>
-                    <div id="kpi-overdue" class="text-2xl font-bold text-red-400 font-mono mt-2">0</div>
-                    <span class="text-[10px] text-red-400">SLA data unavailable</span>
-                </div>
 
                 <div class="glass-panel p-4 rounded-2xl border border-white/10">
                     <span class="text-xs text-emerald-400">Resolved</span>
@@ -557,108 +556,8 @@
             </section>
 
             <!-- MAP + ESCALATION -->
-            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                <div id="map-section"
-                     class="lg:col-span-2 glass-panel p-6 rounded-2xl">
-
-                    <div class="flex items-center justify-between mb-4">
-
-                        <div>
-                            <h3 class="text-base font-bold text-white">
-                                Jurisdiction Map Preview
-                            </h3>
-
-                            <p class="text-xs text-nivada-400">
-                                Active complaints within your jurisdiction
-                            </p>
-                        </div>
-
-                        <span class="text-xs font-mono text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20">
-                            Live Data
-                        </span>
-
-                    </div>
-
-                    <div class="h-64 rounded-xl bg-nivada-900 border border-white/10 relative overflow-hidden flex items-center justify-center">
-
-                        <div class="absolute inset-0 grid-pattern opacity-40"></div>
-
-                        <div class="absolute inset-0 bg-gradient-to-tr from-blue-950/40 via-transparent to-indigo-950/40"></div>
-
-                        <div id="map-empty"
-                             class="relative z-10 text-center">
-                            <svg class="w-10 h-10 mx-auto mb-3 text-blue-400/60"
-                                 fill="none"
-                                 stroke="currentColor"
-                                 viewBox="0 0 24 24">
-                                <path stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                      stroke-width="1.5"
-                                      d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7">
-                                </path>
-                            </svg>
-
-                            <p class="text-xs text-nivada-400">
-                                Complaint coordinates will appear here
-                            </p>
-                        </div>
-
-                        <div class="absolute bottom-3 left-3 bg-nivada-950/90 backdrop-blur border border-white/10 px-3 py-1.5 rounded-lg text-[11px] text-nivada-300">
-                            Showing jurisdiction data
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div id="escalations-section"
-                     class="glass-panel p-6 rounded-2xl">
-
-                    <div class="flex items-center justify-between mb-4">
-
-                        <h3 class="text-base font-bold text-white">
-                            Escalations
-                        </h3>
-
-                        <span id="escalation-count"
-                              class="text-xs font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">
-                            0
-                        </span>
-
-                    </div>
-
-                    <div id="escalation-list"
-                         class="space-y-3">
-
-                        <div class="p-5 text-center text-xs text-nivada-400 border border-white/5 rounded-xl">
-                            No escalation data available.
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </section>
 
             <!-- NOTIFICATIONS -->
-            <section id="notifications-section"
-                     class="glass-panel rounded-2xl p-6 hidden">
-
-                <h3 class="text-lg font-bold text-white mb-4">
-                    Notifications
-                </h3>
-
-                <div id="notification-list"
-                     class="space-y-3">
-
-                    <div class="text-xs text-nivada-400">
-                        Loading notifications...
-                    </div>
-
-                </div>
-
-            </section>
 
             <!-- PROFILE -->
             <section id="profile-section"
@@ -701,14 +600,199 @@
                     </div>
 
                     <div class="md:col-span-2">
-                        <span class="text-xs text-nivada-400">Jurisdiction</span>
+                        <span class="text-xs text-nivada-400">Registered Location</span>
                         <p id="profile-location" class="text-white mt-1">-</p>
                     </div>
 
                 </div>
 
+                <div class="mt-8 border-t border-white/10 pt-6">
+                    <h4 class="text-base font-semibold text-white">
+                        Operational Jurisdictions
+                    </h4>
+                    <p class="text-sm text-nivada-400 mt-1">
+                        Approved jurisdictions determine your operational coverage.
+                        New requests require administrator approval.
+                    </p>
+
+                    <div id="profile-jurisdiction-list"
+                         class="mt-4 space-y-3">
+                        <p class="text-sm text-nivada-400">
+                            Loading jurisdiction records...
+                        </p>
+                    </div>
+
+                    <div class="mt-6 border-t border-white/10 pt-5">
+                        <h5 class="text-sm font-semibold text-white">
+                            Request Additional Jurisdictions
+                        </h5>
+                        <p class="text-xs text-nivada-400 mt-1">
+                            Search by country, state, district, taluka or village.
+                            You can select multiple locations.
+                        </p>
+
+                        <input
+                            id="officer-jurisdiction-search"
+                            type="search"
+                            autocomplete="off"
+                            placeholder="Search geography..."
+                            oninput="searchOfficerJurisdictions(this.value)"
+                            class="w-full mt-3 rounded-lg bg-slate-900 border border-white/10
+                                   text-white px-4 py-3 text-sm focus:outline-none
+                                   focus:border-blue-500"
+                        >
+
+                        <div id="officer-jurisdiction-search-results"
+                             class="mt-2 space-y-2"></div>
+
+                        <div class="mt-4">
+                            <p class="text-xs text-nivada-400 mb-2">
+                                Selected locations
+                            </p>
+                            <div id="officer-jurisdiction-selected"
+                                 class="space-y-2">
+                                <p class="text-xs text-nivada-500">
+                                    No locations selected.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-3 mt-4">
+                            <button
+                                type="button"
+                                id="officer-jurisdiction-submit"
+                                onclick="submitOfficerJurisdictionRequests()"
+                                class="rounded-lg bg-blue-600 hover:bg-blue-700
+                                       text-white text-sm font-semibold px-5 py-3"
+                            >
+                                Submit for Admin Approval
+                            </button>
+                            <p id="officer-jurisdiction-feedback"
+                               role="status"
+                               aria-live="polite"
+                               class="text-sm text-nivada-400"></p>
+                        </div>
+                    </div>
+                </div>
+
             </section>
 
+
+            <!-- PUBLIC HEALTH HOSPITAL MANAGEMENT -->
+            <section id="healthcare-section"
+                     class="glass-panel rounded-2xl p-6 hidden">
+
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Hospital &amp; Services</h3>
+                        <p class="text-sm text-nivada-400 mt-1">
+                            View hospital verification and manage verified service availability.
+                        </p>
+                    </div>
+
+                    <button onclick="refreshOfficerHealthcare()"
+                            class="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white hover:bg-white/10">
+                        Refresh
+                    </button>
+                </div>
+
+                <div id="healthcare-content" class="space-y-5">
+                    <p class="text-sm text-nivada-400">Loading hospital information...</p>
+                </div>
+
+                <div class="mt-8 pt-6 border-t border-white/10">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-white font-semibold text-lg">Healthcare complaint review</h3>
+                            <p class="text-sm text-nivada-400 mt-1">
+                                Review AI-suggested professions and services for complaints in your jurisdiction.
+                            </p>
+                        </div>
+                        <button onclick="loadOfficerHealthcareReviewQueue()"
+                                class="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white hover:bg-white/10">
+                            Refresh queue
+                        </button>
+                    </div>
+                    <div id="healthcare-review-content" class="space-y-4">
+                        <p class="text-sm text-nivada-400">Loading healthcare review queue...</p>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- DEDICATED HEALTHCARE COMPLAINT REVIEWS -->
+            <section id="healthcare-reviews-section"
+                     class="glass-panel rounded-2xl p-6 hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-white font-semibold text-lg">Healthcare complaint review</h3>
+                        <p class="text-sm text-nivada-400 mt-1">
+                            Review AI-suggested professions and services for complaints in your jurisdiction.
+                        </p>
+                    </div>
+                    <button onclick="loadOfficerHealthcareReviewQueue()"
+                            class="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white hover:bg-white/10">
+                        Refresh queue
+                    </button>
+                </div>
+                <div id="healthcare-review-content-dedicated" class="space-y-4">
+                    <p class="text-sm text-nivada-400">Open Healthcare Reviews to load complaints.</p>
+                </div>
+            </section>
+
+            <section id="waste-driver-monitoring-section"
+                     class="glass-panel rounded-2xl p-6 hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-white text-xl font-semibold">Waste Driver Monitoring</h2>
+                        <p class="text-sm text-nivada-400 mt-1">
+                            Monitor approved waste drivers assigned to your jurisdiction.
+                            Only active drivers appear on the live map.
+                        </p>
+                    </div>
+                    <button type="button"
+                            onclick="loadWasteDriverMonitoring()"
+                            class="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white hover:bg-white/10">
+                        Refresh monitoring
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                    <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+                        <p class="text-xs text-nivada-400">Active</p>
+                        <p id="waste-monitor-active" class="text-2xl font-semibold text-green-400">0</p>
+                    </div>
+                    <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+                        <p class="text-xs text-nivada-400">Stale</p>
+                        <p id="waste-monitor-stale" class="text-2xl font-semibold text-amber-400">0</p>
+                    </div>
+                    <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+                        <p class="text-xs text-nivada-400">Offline</p>
+                        <p id="waste-monitor-offline" class="text-2xl font-semibold text-red-400">0</p>
+                    </div>
+                </div>
+
+                <div id="waste-driver-map"
+                     class="w-full rounded-xl border border-white/10 mb-5"
+                     style="height: 360px; background: #111827;"
+                     aria-label="Map showing active waste drivers">
+                </div>
+
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <h3 class="text-white font-semibold">Drivers in your jurisdiction</h3>
+                    <span id="waste-monitor-last-refresh" class="text-xs text-nivada-400">
+                        Not refreshed yet
+                    </span>
+                </div>
+
+                <div id="waste-driver-monitoring-message"
+                     class="text-sm text-nivada-400 mb-3"
+                     role="status">
+                    Loading driver monitoring...
+                </div>
+
+                <div id="waste-driver-monitoring-list" class="space-y-3"></div>
+            </section>
         </main>
     </div>
 </div>
@@ -880,6 +964,76 @@
                     </p>
 
                 </div>
+
+                <section id="electricity-review-panel"
+                         class="hidden p-4 rounded-2xl border border-amber-500/30 bg-amber-950/20 space-y-4">
+
+                    <div class="flex items-center justify-between gap-3">
+                        <h4 class="text-sm font-bold text-white">
+                            Electricity Complaint Review
+                        </h4>
+                        <span id="electricity-review-status"
+                              class="text-[10px] font-mono text-amber-300">
+                            Awaiting review
+                        </span>
+                    </div>
+
+                    <div id="electricity-hazard-warning"
+                         class="hidden rounded-xl border border-red-500/40 bg-red-500/10 p-3 space-y-2">
+                        <p class="text-sm font-bold text-red-300">
+                            POSSIBLE LIVE-WIRE HAZARD
+                        </p>
+                        <p class="text-xs text-red-200 leading-relaxed">
+                            Treat this as a potential electrical safety emergency.
+                            Keep people away from fallen or exposed wires. Do not touch
+                            the wire or nearby objects. Follow emergency procedures and
+                            contact the appropriate electricity provider or emergency
+                            service. Ensure authorized personnel assess the hazard.
+                        </p>
+                    </div>
+
+                    <div id="electricity-review-warning"
+                         class="hidden text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                        This classification requires human review.
+                    </div>
+
+                    <div>
+                        <label for="electricity-review-subtype"
+                               class="block text-xs text-nivada-300 mb-2">
+                            Confirm complaint subtype
+                        </label>
+                        <select id="electricity-review-subtype"
+                                class="w-full bg-nivada-950 border border-white/10 rounded-xl px-3 py-3 text-sm text-white">
+                            <option value="">Select subtype</option>
+                            <option value="Electricity Absence">Electricity Absence</option>
+                            <option value="Electricity Damage">Electricity Damage</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="electricity-review-remarks"
+                               class="block text-xs text-nivada-300 mb-2">
+                            Human review remarks (required)
+                        </label>
+                        <textarea id="electricity-review-remarks"
+                                  rows="3"
+                                  maxlength="2000"
+                                  placeholder="Explain how you verified the complaint subtype..."
+                                  class="w-full bg-nivada-950 border border-white/10 rounded-xl p-3 text-sm text-white placeholder-nivada-500"></textarea>
+                    </div>
+
+                    <p id="electricity-review-feedback"
+                       class="hidden text-xs"
+                       role="status"
+                       aria-live="polite"></p>
+
+                    <button id="electricity-review-submit"
+                            type="button"
+                            onclick="submitOfficerElectricityReview()"
+                            class="w-full px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">
+                        Submit Human Review
+                    </button>
+                </section>
 
                 <div class="space-y-3">
 
@@ -1124,6 +1278,48 @@ async function loadOfficerDashboard() {
 
         await loadOfficerComplaints(false);
 
+        const isPublicHealth =
+            String(currentOfficer?.department?.name || "").trim().toLowerCase() === "public health";
+
+        const healthcareNav = document.getElementById("healthcare-nav-link");
+        const healthcareReviewsNav = document.getElementById("healthcare-reviews-nav-link");
+        const hospitalPortalNav = document.getElementById("hospital-portal-nav-link");
+
+        const departmentName =
+            String(currentOfficer?.department?.name || "").trim().toLowerCase();
+
+        const isWaterSupply = departmentName === "water supply";
+        const isWasteManagement = departmentName === "waste management";
+
+        const wasteDriverApplicationsNav = document.getElementById(
+            "waste-driver-applications-nav-link"
+        );
+
+        if (isWasteManagement) {
+            wasteDriverApplicationsNav?.classList.remove("hidden");
+            await loadWasteDriverMonitoring();
+        } else {
+            document.getElementById("waste-driver-monitoring-section")
+                ?.classList.add("hidden");
+        }
+
+        const waterQueuesNav = document.getElementById("water-queues-nav");
+
+        if (isPublicHealth) {
+            healthcareNav?.classList.remove("hidden");
+            healthcareReviewsNav?.classList.remove("hidden");
+            hospitalPortalNav?.classList.remove("hidden");
+
+            await Promise.all([
+                loadOfficerHealthcare(),
+                loadOfficerHealthcareReviewQueue()
+            ]);
+        }
+
+        if (isWaterSupply) {
+            waterQueuesNav?.classList.remove("hidden");
+        }
+
     } catch (error) {
         console.error(error);
 
@@ -1160,7 +1356,8 @@ async function loadOfficerComplaints(loadMore = false) {
                 offset: officerComplaintOffset,
                 search: document.getElementById("search-input").value.trim(),
                 status: document.getElementById("status-filter").value,
-                priority: document.getElementById("priority-filter").value
+                priority: document.getElementById("priority-filter").value,
+                water_subtype: window.activeWaterSubtype || ""
             }).toString()}`,
             { credentials: "include" }
         );
@@ -1235,6 +1432,304 @@ function getInitials(name) {
 }
 
 
+let selectedOfficerJurisdictions = [];
+let officerJurisdictionSearchTimer = null;
+
+function renderOfficerJurisdictions() {
+    const container = document.getElementById("profile-jurisdiction-list");
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const grants = Array.isArray(currentOfficer?.jurisdictions)
+        ? currentOfficer.jurisdictions
+        : [];
+
+    if (!grants.length) {
+        const empty = document.createElement("p");
+        empty.className = "text-sm text-nivada-400";
+        empty.textContent = "No operational jurisdiction requests found.";
+        container.appendChild(empty);
+        return;
+    }
+
+    const statusStyles = {
+        approved: "text-green-400",
+        pending: "text-amber-400",
+        rejected: "text-red-400",
+        revoked: "text-slate-400"
+    };
+
+    grants.forEach(grant => {
+        const row = document.createElement("div");
+        row.className =
+            "rounded-lg border border-white/10 bg-slate-900/50 p-3";
+
+        const heading = document.createElement("div");
+        heading.className =
+            "flex flex-col sm:flex-row sm:justify-between gap-2";
+
+        const location = document.createElement("p");
+        location.className = "text-sm text-white font-medium";
+        location.textContent = grant.full_path || grant.name || "Unknown location";
+
+        const status = document.createElement("span");
+        const normalizedStatus = String(grant.approval_status || "pending")
+            .toLowerCase();
+        status.className =
+            "text-xs font-semibold uppercase " +
+            (statusStyles[normalizedStatus] || "text-slate-400");
+        status.textContent = normalizedStatus;
+
+        heading.append(location, status);
+        row.appendChild(heading);
+
+        const level = document.createElement("p");
+        level.className = "text-xs text-nivada-400 mt-1";
+        level.textContent =
+            `${grant.level || "location"} ? Request #${grant.id}`;
+        row.appendChild(level);
+
+        if (grant.rejection_reason) {
+            const reason = document.createElement("p");
+            reason.className = "text-xs text-red-300 mt-2";
+            reason.textContent = `Reason: ${grant.rejection_reason}`;
+            row.appendChild(reason);
+        }
+
+        container.appendChild(row);
+    });
+}
+
+function renderSelectedOfficerJurisdictions() {
+    const container = document.getElementById(
+        "officer-jurisdiction-selected"
+    );
+    if (!container) return;
+
+    container.replaceChildren();
+
+    if (!selectedOfficerJurisdictions.length) {
+        const empty = document.createElement("p");
+        empty.className = "text-xs text-nivada-500";
+        empty.textContent = "No locations selected.";
+        container.appendChild(empty);
+        return;
+    }
+
+    selectedOfficerJurisdictions.forEach(item => {
+        const row = document.createElement("div");
+        row.className =
+            "flex items-center justify-between gap-3 rounded-lg " +
+            "bg-slate-900 border border-white/10 p-3";
+
+        const label = document.createElement("span");
+        label.className = "text-xs text-white";
+        label.textContent = `${item.full_path} (${item.level})`;
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "text-xs text-red-400 hover:text-red-300";
+        remove.textContent = "Remove";
+        remove.addEventListener("click", () => {
+            selectedOfficerJurisdictions =
+                selectedOfficerJurisdictions.filter(
+                    selected =>
+                        !(selected.level === item.level &&
+                          selected.id === item.id)
+                );
+            renderSelectedOfficerJurisdictions();
+        });
+
+        row.append(label, remove);
+        container.appendChild(row);
+    });
+}
+
+async function searchOfficerJurisdictions(query) {
+    clearTimeout(officerJurisdictionSearchTimer);
+
+    const container = document.getElementById(
+        "officer-jurisdiction-search-results"
+    );
+    if (!container) return;
+
+    const term = String(query || "").trim();
+    if (term.length < 2) {
+        container.replaceChildren();
+        return;
+    }
+
+    officerJurisdictionSearchTimer = setTimeout(async () => {
+        container.replaceChildren();
+
+        const loading = document.createElement("p");
+        loading.className = "text-xs text-nivada-400";
+        loading.textContent = "Searching...";
+        container.appendChild(loading);
+
+        try {
+            const response = await fetch(
+                `/api/geography/search?q=${encodeURIComponent(term)}`,
+                { credentials: "include" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Geography search failed.");
+            }
+
+            const data = await response.json();
+            const results = Array.isArray(data.results) ? data.results : [];
+            container.replaceChildren();
+
+            if (!results.length) {
+                const empty = document.createElement("p");
+                empty.className = "text-xs text-nivada-400";
+                empty.textContent = "No matching locations found.";
+                container.appendChild(empty);
+                return;
+            }
+
+            results.forEach(item => {
+                const keyExists = selectedOfficerJurisdictions.some(
+                    selected =>
+                        selected.level === item.level &&
+                        selected.id === item.id
+                );
+
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className =
+                    "w-full text-left rounded-lg border border-white/10 " +
+                    "bg-slate-900/70 hover:bg-slate-800 p-3";
+
+                const name = document.createElement("span");
+                name.className = "block text-sm text-white";
+                name.textContent = item.full_path || item.name;
+
+                const detail = document.createElement("span");
+                detail.className = "block text-xs text-nivada-400 mt-1";
+                detail.textContent =
+                    `${item.level} ? ${keyExists ? "Already selected" : "Add location"}`;
+
+                button.append(name, detail);
+                button.disabled = keyExists;
+
+                button.addEventListener("click", () => {
+                    if (selectedOfficerJurisdictions.some(
+                        selected =>
+                            selected.level === item.level &&
+                            selected.id === item.id
+                    )) return;
+
+                    selectedOfficerJurisdictions.push({
+                        id: item.id,
+                        level: item.level,
+                        full_path: item.full_path || item.name
+                    });
+
+                    renderSelectedOfficerJurisdictions();
+                    searchOfficerJurisdictions(term);
+                });
+
+                container.appendChild(button);
+            });
+        } catch (error) {
+            container.replaceChildren();
+            const message = document.createElement("p");
+            message.className = "text-sm text-red-400";
+            message.textContent = error.message || "Unable to search locations.";
+            container.appendChild(message);
+        }
+    }, 250);
+}
+
+async function submitOfficerJurisdictionRequests() {
+    const feedback = document.getElementById(
+        "officer-jurisdiction-feedback"
+    );
+    const submitButton = document.getElementById(
+        "officer-jurisdiction-submit"
+    );
+
+    if (!selectedOfficerJurisdictions.length) {
+        feedback.textContent = "Select at least one location first.";
+        feedback.className = "text-sm text-amber-400";
+        return;
+    }
+
+    if (!csrfToken) {
+        feedback.textContent = "Security token unavailable. Refresh the page.";
+        feedback.className = "text-sm text-red-400";
+        return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Submitting...";
+    feedback.textContent = "";
+
+    try {
+        const response = await fetch("/api/officer/jurisdictions", {
+            method: "POST",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+            },
+            body: JSON.stringify({
+                jurisdictions: selectedOfficerJurisdictions.map(item => ({
+                    level: item.level,
+                    id: item.id
+                }))
+            })
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Unable to submit jurisdiction requests."
+            );
+        }
+
+        selectedOfficerJurisdictions = [];
+        renderSelectedOfficerJurisdictions();
+
+        feedback.textContent =
+            data.message || "Requests submitted for admin approval.";
+        feedback.className = "text-sm text-green-400";
+
+        const profileResponse = await fetch("/api/officer/profile", {
+            credentials: "include"
+        });
+
+        if (!profileResponse.ok) {
+            throw new Error("Submitted, but profile refresh failed.");
+        }
+
+        currentOfficer = await profileResponse.json();
+        initializeOfficerProfile();
+
+        const searchInput = document.getElementById(
+            "officer-jurisdiction-search"
+        );
+        if (searchInput) searchInput.value = "";
+
+        const results = document.getElementById(
+            "officer-jurisdiction-search-results"
+        );
+        if (results) results.replaceChildren();
+
+    } catch (error) {
+        feedback.textContent = error.message || "Submission failed.";
+        feedback.className = "text-sm text-red-400";
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit for Admin Approval";
+    }
+}
+
+
 function initializeOfficerProfile() {
 
     const name = currentOfficer.name || "Officer";
@@ -1296,6 +1791,9 @@ function initializeOfficerProfile() {
 
     document.getElementById("profile-location").textContent =
         jurisdiction || "Not assigned";
+
+    renderOfficerJurisdictions();
+    renderSelectedOfficerJurisdictions();
 }
 
 
@@ -1313,8 +1811,6 @@ function updateOfficerStats(stats) {
     document.getElementById("kpi-resolved").textContent =
         stats.resolved ?? 0;
 
-    document.getElementById("kpi-duesoon").textContent = "â€”";
-    document.getElementById("kpi-overdue").textContent = "â€”";
 
     document.getElementById("sidebar-complaint-count").textContent =
         stats.total ?? 0;
@@ -1464,6 +1960,16 @@ function renderComplaintsTable(data) {
                     <div class="text-[10px] text-nivada-500 mt-1">
                         ${escapeHtml(complaint.category || (complaint.ai_status === "failed" ? "AI classification failed" : "AI classification processing"))}
                     </div>
+                    ${String(complaint.category || "").trim().toLowerCase() === "water"
+                        ? `<div class="text-[10px] text-cyan-300 mt-1">Water type: ${escapeHtml(complaint.water_subtype || "Awaiting classification")}</div>`
+                        : ""}
+                    ${String(complaint.category || "").trim().toLowerCase() === "electricity"
+                        ? `<div class="text-[10px] text-amber-300 mt-1">Electricity type: ${escapeHtml(complaint.electricity_subtype || "Awaiting classification")}</div>
+                           ${complaint.electricity_review_required
+                                ? `<div class="text-[10px] text-red-300 mt-1 font-semibold">${complaint.electricity_review_reason === "possible_live_wire_hazard" ? "? LIVE-WIRE HAZARD ? HUMAN REVIEW REQUIRED" : "HUMAN REVIEW REQUIRED"}</div>`
+                                : `<div class="text-[10px] text-nivada-500 mt-1">${escapeHtml(complaint.electricity_subtype_status || "Not reviewed")}</div>`}`
+                        : ""}
+
 
                 </td>
 
@@ -1552,6 +2058,81 @@ async function openComplaintModal(complaintId) {
         document.getElementById("modal-category").textContent =
             complaint.category || (complaint.ai_status === "failed" ? "AI classification failed" : "AI classification processing");
 
+        if (String(complaint.category || "").trim().toLowerCase() === "water") {
+            document.getElementById("modal-category").textContent +=
+                " — " + (complaint.water_subtype || "Subtype awaiting classification");
+        }
+
+        const isElectricityComplaint =
+            String(complaint.category || "").trim().toLowerCase() === "electricity";
+
+        const isElectricityOfficer =
+            String(currentOfficer?.department?.name || "").trim().toLowerCase() === "electricity";
+
+        const electricityPanel =
+            document.getElementById("electricity-review-panel");
+
+        electricityPanel?.classList.toggle(
+            "hidden",
+            !(isElectricityComplaint && isElectricityOfficer)
+        );
+
+        if (isElectricityComplaint && isElectricityOfficer) {
+            const subtypeSelect =
+                document.getElementById("electricity-review-subtype");
+
+            const reviewStatus =
+                document.getElementById("electricity-review-status");
+
+            const isLiveWireHazard =
+                complaint.electricity_review_reason === "possible_live_wire_hazard";
+
+            if (subtypeSelect) {
+                subtypeSelect.value = [
+                    "Electricity Absence",
+                    "Electricity Damage"
+                ].includes(complaint.electricity_subtype)
+                    ? complaint.electricity_subtype
+                    : "";
+            }
+
+            if (reviewStatus) {
+                reviewStatus.textContent =
+                    complaint.electricity_subtype_status || "Awaiting review";
+            }
+
+            document.getElementById("electricity-hazard-warning")
+                ?.classList.toggle("hidden", !isLiveWireHazard);
+
+            document.getElementById("electricity-review-warning")
+                ?.classList.toggle(
+                    "hidden",
+                    !complaint.electricity_review_required || isLiveWireHazard
+                );
+
+            const remarksInput =
+                document.getElementById("electricity-review-remarks");
+
+            if (remarksInput) remarksInput.value = "";
+
+            const feedback =
+                document.getElementById("electricity-review-feedback");
+
+            if (feedback) {
+                feedback.textContent = "";
+                feedback.classList.add("hidden");
+            }
+
+            const submitButton =
+                document.getElementById("electricity-review-submit");
+
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = "Submit Human Review";
+                submitButton.classList.remove("opacity-50", "cursor-not-allowed");
+            }
+        }
+
         document.getElementById("modal-status-badge").textContent =
             formatStatus(complaint.status);
 
@@ -1635,6 +2216,114 @@ async function openComplaintModal(complaintId) {
         console.error(error);
 
         alert("Unable to load complaint.");
+    }
+}
+
+
+async function submitOfficerElectricityReview() {
+    const complaintId = Number(selectedComplaintId);
+
+    if (!Number.isSafeInteger(complaintId) || complaintId <= 0) {
+        alert("Select a valid Electricity complaint.");
+        return;
+    }
+
+    if (!csrfToken) {
+        alert("Security token unavailable. Refresh the page.");
+        return;
+    }
+
+    const subtype =
+        document.getElementById("electricity-review-subtype")?.value;
+
+    const remarks =
+        document.getElementById("electricity-review-remarks")?.value.trim();
+
+    const feedback =
+        document.getElementById("electricity-review-feedback");
+
+    const submitButton =
+        document.getElementById("electricity-review-submit");
+
+    if (!["Electricity Absence", "Electricity Damage"].includes(subtype)) {
+        alert("Select a valid Electricity subtype.");
+        return;
+    }
+
+    if (!remarks || remarks.length < 3 || remarks.length > 2000) {
+        alert("Review remarks must contain 3 to 2000 characters.");
+        return;
+    }
+
+    if (!confirm(`Submit human review for complaint #${complaintId}?`)) {
+        return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Submitting...";
+    submitButton.classList.add("opacity-50", "cursor-not-allowed");
+
+    if (feedback) {
+        feedback.textContent = "Submitting human review...";
+        feedback.className = "text-xs text-amber-300";
+    }
+
+    try {
+        const response = await fetch(
+            `/api/officer/electricity/complaints/${complaintId}/review`,
+            {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({subtype, remarks})
+            }
+        );
+
+        const result = await response.json();
+
+        if (response.status === 401) {
+            window.location.href = "/officer/login";
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Unable to submit Electricity review."
+            );
+        }
+
+        if (feedback) {
+            feedback.textContent = result.electricity_review_required
+                ? "Subtype reviewed. The live-wire hazard remains flagged."
+                : "Electricity subtype review saved successfully.";
+
+            feedback.className = "text-xs text-emerald-400";
+        }
+
+        alert(
+            result.electricity_review_required
+                ? "Subtype reviewed. Live-wire hazard flag remains active."
+                : "Electricity complaint reviewed successfully."
+        );
+
+        await loadOfficerComplaints(false);
+        await openComplaintModal(complaintId);
+
+    } catch (error) {
+        console.error("Electricity review submission failed:", error);
+
+        if (feedback) {
+            feedback.textContent =
+                error.message || "Review submission failed.";
+            feedback.className = "text-xs text-red-400";
+        }
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit Human Review";
+        submitButton.classList.remove("opacity-50", "cursor-not-allowed");
     }
 }
 
@@ -1864,136 +2553,478 @@ async function confirmEscalate() {
 
 
 
-let notificationOffset = 0;
-const NOTIFICATION_LIMIT = 20;
-let notificationsLoading = false;
 
-async function toggleNotificationsModal() {
-    switchTab("notifications");
 
-    notificationOffset = 0;
-
-    const container = document.getElementById("notification-list");
-
-    container.innerHTML = "";
-
-    await loadOfficerNotifications(true);
+function healthcareEscape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
-async function loadOfficerNotifications(reset = false) {
-    if (notificationsLoading) return;
-
-    const container = document.getElementById("notification-list");
+async function loadOfficerHealthcare() {
+    const container = document.getElementById("healthcare-content");
     if (!container) return;
 
-    notificationsLoading = true;
+    container.innerHTML =
+        '<p class="text-sm text-nivada-400">Loading hospital information...</p>';
 
-    const oldButton = document.getElementById("load-more-notifications");
+    try {
+        const response = await fetch("/api/officer/healthcare", {
+            credentials: "include"
+        });
 
-    if (reset) {
-        notificationOffset = 0;
-        container.innerHTML = "";
-    } else {
-        oldButton?.remove();
+        if (response.status === 401) {
+            window.location.href = "/officer/login";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Unable to load hospital information.");
+        }
+
+        if (!data.registered || !data.hospital) {
+            container.innerHTML = `
+                <div class="p-5 rounded-xl bg-white/5 border border-white/10">
+                    <h4 class="text-white font-semibold">Hospital registration not found</h4>
+                    <p class="text-sm text-nivada-400 mt-2">
+                        No hospital is currently linked to your officer account.
+                        Contact the platform administrator if you recently submitted registration.
+                    </p>
+                </div>
+            `;
+            return;
+        }
+
+        const hospital = data.hospital;
+        const hospitalStatus = String(hospital.verification_status || "Pending");
+        const hospitalApproved = hospitalStatus.toLowerCase() === "approved";
+
+        const statusClass = status => {
+            const value = String(status || "").toLowerCase();
+            if (value === "approved" || value === "verified") {
+                return "text-emerald-400";
+            }
+            if (value === "rejected") return "text-red-400";
+            return "text-amber-400";
+        };
+
+        const servicesHtml = (data.services || []).map(service => {
+            const verified =
+                String(service.verification_status || "").toLowerCase() === "verified";
+
+            const canManage = hospitalApproved && verified;
+
+            const availabilityOptions = [
+                "Available",
+                "Temporarily Unavailable",
+                "Not Available"
+            ];
+
+            const currentAvailability = availabilityOptions.includes(service.availability)
+                ? service.availability
+                : "Not Available";
+
+            const options = availabilityOptions.map(value => `
+                <option value="${value}" ${value === currentAvailability ? "selected" : ""}>
+                    ${value}
+                </option>
+            `).join("");
+
+            const professions = Array.isArray(service.professions)
+                ? service.professions.map(healthcareEscape).join(", ")
+                : "";
+
+            return `
+                <article class="p-5 rounded-xl bg-white/5 border border-white/10 space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                        <div>
+                            <h5 class="text-white font-semibold">
+                                ${healthcareEscape(service.service_type)}
+                            </h5>
+                            <p class="text-xs text-nivada-400 mt-1">
+                                Supported specialties:
+                                ${professions || "Not specified"}
+                            </p>
+                        </div>
+
+                        <div class="text-sm">
+                            <span class="text-nivada-400">Verification:</span>
+                            <span class="${statusClass(service.verification_status)} font-semibold">
+                                ${healthcareEscape(service.verification_status)}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                        <div class="flex-1">
+                            <label for="healthcare-availability-${Number(service.id)}"
+                                   class="block text-xs text-nivada-400 mb-2">
+                                Service availability
+                            </label>
+                            <select id="healthcare-availability-${Number(service.id)}"
+                                    ${canManage ? "" : "disabled"}
+                                    class="w-full rounded-lg bg-nivada-950 border border-white/10 text-white px-3 py-2 text-sm disabled:opacity-50">
+                                ${options}
+                            </select>
+                        </div>
+
+                        <button
+                            ${canManage ? "" : "disabled"}
+                            onclick="saveOfficerHealthcareAvailability(${Number(service.id)})"
+                            class="px-4 py-2 rounded-lg bg-nivada-accent text-white text-sm font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed">
+                            Save availability
+                        </button>
+                    </div>
+
+                    ${canManage ? "" : `
+                        <p class="text-xs text-amber-400">
+                            Availability editing unlocks after hospital approval and service verification.
+                        </p>
+                    `}
+                </article>
+            `;
+        }).join("");
+
+        container.innerHTML = `
+            <div class="p-5 rounded-xl bg-white/5 border border-white/10">
+                <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                    <div>
+                        <h4 class="text-white text-lg font-semibold">
+                            ${healthcareEscape(hospital.name)}
+                        </h4>
+                        <p class="text-sm text-nivada-400 mt-2">
+                            ${healthcareEscape(hospital.address)}
+                        </p>
+                        <p class="text-sm text-nivada-400 mt-1">
+                            Phone: ${healthcareEscape(hospital.phone)}
+                        </p>
+                    </div>
+                    <div>
+                        <span class="text-xs text-nivada-400">Hospital verification</span>
+                        <p class="${statusClass(hospitalStatus)} font-semibold mt-1">
+                            ${healthcareEscape(hospitalStatus)}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h4 class="text-white font-semibold mb-3">Registered services</h4>
+                <div class="space-y-3">
+                    ${servicesHtml || `
+                        <p class="text-sm text-nivada-400">
+                            No services are registered for this hospital.
+                        </p>
+                    `}
+                </div>
+            </div>
+        `;
+
+    } catch (error) {
+        console.error("Healthcare loading failed:", error);
+        container.innerHTML = `
+            <div class="p-4 rounded-xl border border-red-500/30 bg-red-500/5">
+                <p class="text-sm text-red-400">
+                    ${healthcareEscape(error.message)}
+                </p>
+                <button onclick="loadOfficerHealthcare()"
+                        class="mt-3 text-sm text-white underline">
+                    Try again
+                </button>
+            </div>
+        `;
+    }
+}
+
+
+async function refreshOfficerHealthcare() {
+    await Promise.all([
+        loadOfficerHealthcare(),
+        loadOfficerHealthcareReviewQueue()
+    ]);
+}
+
+async function loadOfficerHealthcareReviewQueue() {
+    const container = document.getElementById("healthcare-review-content");
+    if (!container) return;
+
+    container.innerHTML =
+        '<p class="text-sm text-nivada-400">Loading healthcare review queue...</p>';
+
+    try {
+        const response = await fetch("/api/officer/healthcare/review-queue", {
+            credentials: "include"
+        });
+
+        if (response.status === 401) {
+            window.location.href = "/officer/login";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Unable to load healthcare review queue.");
+        }
+
+        const items = Array.isArray(data.items) ? data.items : [];
+
+        if (!items.length) {
+            container.innerHTML = `
+                <div class="p-5 rounded-xl bg-white/5 border border-white/10">
+                    <p class="text-white font-medium">No complaints awaiting healthcare review</p>
+                    <p class="text-sm text-nivada-400 mt-1">
+                        New AI classifications requiring review will appear here.
+                    </p>
+                </div>
+            `;
+            return;
+        }
+
+        const serviceOptions = ["Ambulance", "Surgery", "Appointment", "Medicine"];
+
+        container.innerHTML = items.map(item => {
+            const id = Number(item.complaint_id);
+            if (!Number.isSafeInteger(id) || id <= 0) return "";
+
+            const profession = item.profession || {};
+            const service = item.service || {};
+
+            return `
+                <article class="p-5 rounded-xl bg-white/5 border border-amber-500/20 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div>
+                            <h4 class="text-white font-semibold">
+                                Healthcare complaint #${id}
+                            </h4>
+                            <p class="text-sm text-nivada-300 mt-2 whitespace-pre-wrap">
+                                ${healthcareEscape(item.complaint_text || "Complaint text unavailable")}
+                            </p>
+                            <p class="text-xs text-nivada-400 mt-2">
+                                Location: ${healthcareEscape(item.address || "Not provided")}
+                            </p>
+                        </div>
+                        <span class="text-xs text-amber-400 border border-amber-500/30 rounded-full px-3 py-1">
+                            Awaiting review
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="rounded-lg bg-black/20 p-3">
+                            <p class="text-xs text-nivada-400">AI profession suggestion</p>
+                            <p class="text-sm text-white mt-1">
+                                ${healthcareEscape(profession.label || "Unavailable")}
+                            </p>
+                            <p class="text-xs text-amber-400 mt-1">
+                                ${healthcareEscape(profession.status || "Unknown status")}
+                            </p>
+                        </div>
+                        <div class="rounded-lg bg-black/20 p-3">
+                            <p class="text-xs text-nivada-400">AI service suggestion</p>
+                            <p class="text-sm text-white mt-1">
+                                ${healthcareEscape(service.label || "Unavailable")}
+                            </p>
+                            <p class="text-xs text-amber-400 mt-1">
+                                ${healthcareEscape(service.status || "Unknown status")}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-nivada-400 mb-2"
+                                   for="review-profession-${id}">Verified profession</label>
+                            <input id="review-profession-${id}" type="text"
+                                   maxlength="160"
+                                   value="${healthcareEscape(profession.label || "")}"
+                                   class="w-full rounded-lg bg-nivada-950 border border-white/10 text-white px-3 py-2 text-sm"
+                                   placeholder="Enter correct profession">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-nivada-400 mb-2"
+                                   for="review-service-${id}">Verified service</label>
+                            <select id="review-service-${id}"
+                                    class="w-full rounded-lg bg-nivada-950 border border-white/10 text-white px-3 py-2 text-sm">
+                                ${serviceOptions.map(option => `
+                                    <option value="${option}"
+                                        ${service.label === option ? "selected" : ""}>
+                                        ${option}
+                                    </option>
+                                `).join("")}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-nivada-400 mb-2"
+                               for="review-remarks-${id}">Review remarks (required)</label>
+                        <textarea id="review-remarks-${id}" rows="2" maxlength="2000"
+                                  class="w-full rounded-lg bg-nivada-950 border border-white/10 text-white px-3 py-2 text-sm"
+                                  placeholder="Explain the correction or verification (minimum 3 characters)"></textarea>
+                    </div>
+
+                    <button onclick="submitOfficerHealthcareReview(${id})"
+                            class="px-4 py-2 rounded-lg bg-nivada-accent text-white text-sm font-semibold hover:opacity-90">
+                        Approve reviewed classification
+                    </button>
+                </article>
+            `;
+        }).join("");
+
+    } catch (error) {
+        console.error("Healthcare review queue failed:", error);
+        container.innerHTML = `
+            <div class="p-4 rounded-xl border border-red-500/30 bg-red-500/5">
+                <p class="text-sm text-red-400">${healthcareEscape(error.message)}</p>
+                <button onclick="loadOfficerHealthcareReviewQueue()"
+                        class="mt-3 text-sm text-white underline">Try again</button>
+            </div>
+        `;
+    }
+}
+
+async function submitOfficerHealthcareReview(complaintId) {
+    const id = Number(complaintId);
+    if (!Number.isSafeInteger(id) || id <= 0) return;
+
+    const profession = document.getElementById(`review-profession-${id}`)?.value.trim();
+    const service = document.getElementById(`review-service-${id}`)?.value;
+    const remarks = document.getElementById(`review-remarks-${id}`)?.value.trim();
+
+    if (!profession || profession.length < 2 || profession.length > 160) {
+        alert("Enter a valid profession.");
+        return;
+    }
+
+    if (!["Ambulance", "Surgery", "Appointment", "Medicine"].includes(service)) {
+        alert("Select a valid healthcare service.");
+        return;
+    }
+
+    if (!remarks || remarks.length < 3 || remarks.length > 2000) {
+        alert("Review remarks must contain 3 to 2000 characters.");
+        return;
+    }
+
+    if (!confirm(`Submit the reviewed classification for complaint #${id}?`)) {
+        return;
     }
 
     try {
         const response = await fetch(
-            `/api/officer/notifications?limit=${NOTIFICATION_LIMIT}&offset=${notificationOffset}`,
-            { credentials: "include" }
+            `/api/officer/healthcare/complaints/${id}/review`,
+            {
+                method: "POST",
+                credentials: "include",
+                headers: {"Content-Type": "application/json", "X-CSRF-Token": csrfToken},
+                body: JSON.stringify({profession, service, remarks})
+            }
         );
 
+        const result = await response.json();
+
+        if (response.status === 401) {
+            window.location.href = "/officer/login";
+            return;
+        }
+
         if (!response.ok) {
-            throw new Error("Notification API unavailable");
+            throw new Error(result.detail || "Unable to submit healthcare review.");
         }
 
-        const notifications = await response.json();
-
-        if (reset && notifications.length === 0) {
-            container.innerHTML = `
-                <div class="p-5 rounded-xl border border-white/10 text-xs text-nivada-400">
-                    No notifications.
-                </div>
-            `;
-            return;
-        }
-
-        if (!reset && notifications.length === 0) {
-            return;
-        }
-
-        const html = notifications.map(notification => `
-            <div class="p-4 rounded-xl bg-white/5 border border-white/10">
-                <div class="text-sm text-white font-medium">
-                    ${escapeHtml(notification.title || "Notification")}
-                </div>
-
-                <div class="text-xs text-nivada-400 mt-1">
-                    ${escapeHtml(notification.message || "")}
-                </div>
-
-                ${
-                    notification.created_at
-                    ? `
-                        <div class="text-[10px] text-nivada-500 mt-2">
-                            ${formatDate(notification.created_at)}
-                        </div>
-                    `
-                    : ""
-                }
-            </div>
-        `).join("");
-
-        container.insertAdjacentHTML("beforeend", html);
-
-        notificationOffset += notifications.length;
-
-        if (notifications.length === NOTIFICATION_LIMIT) {
-            container.insertAdjacentHTML("beforeend", `
-                <button
-                    id="load-more-notifications"
-                    onclick="loadOfficerNotifications()"
-                    class="w-full mt-3 p-3 rounded-xl border border-white/10 text-sm text-white hover:bg-white/10">
-                    Load more notifications
-                </button>
-            `);
-        }
+        alert("Healthcare classification reviewed successfully.");
+        await loadOfficerHealthcareReviewQueue();
 
     } catch (error) {
-        console.error("Officer notifications failed:", error);
+        console.error("Healthcare review submission failed:", error);
+        alert(error.message || "Unable to submit healthcare review.");
+    }
+}
 
-        if (reset) {
-            container.innerHTML = `
-                <div class="text-xs text-nivada-400">
-                    Notifications unavailable.
-                </div>
-            `;
-        } else {
-            container.insertAdjacentHTML("beforeend", `
-                <button
-                    id="load-more-notifications"
-                    onclick="loadOfficerNotifications()"
-                    class="w-full mt-3 p-3 rounded-xl border border-white/10 text-sm text-white">
-                    Retry loading notifications
-                </button>
-            `);
+async function saveOfficerHealthcareAvailability(serviceId) {
+    const select = document.getElementById(
+        `healthcare-availability-${Number(serviceId)}`
+    );
+
+    if (!select || !Number.isInteger(Number(serviceId)) || Number(serviceId) <= 0) {
+        return;
+    }
+
+    const allowed = [
+        "Available",
+        "Temporarily Unavailable",
+        "Not Available"
+    ];
+
+    if (!allowed.includes(select.value)) {
+        alert("Please select a valid availability status.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/officer/healthcare/services/${Number(serviceId)}/availability`,
+            {
+                method: "PUT",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({
+                    availability: select.value
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (response.status === 401) {
+            window.location.href = "/officer/login";
+            return;
         }
-    } finally {
-        notificationsLoading = false;
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Unable to update availability.");
+        }
+
+        alert("Service availability updated successfully.");
+        await loadOfficerHealthcare();
+
+    } catch (error) {
+        console.error("Availability update failed:", error);
+        alert(error.message || "Unable to update service availability.");
     }
 }
 
 
+function switchWaterQueue(subtype) {
+    window.activeWaterSubtype = subtype;
+    switchTab("water-queue");
+    loadOfficerComplaints(false);
+}
 
 function switchTab(tab) {
+
+    const leavingWaterQueue =
+        Boolean(window.activeWaterSubtype) && tab !== "water-queue";
+
+    if (tab !== "water-queue") {
+        window.activeWaterSubtype = "";
+    }
+
 
     const sections = {
         dashboard: document.getElementById("dashboard-section"),
         complaints: document.getElementById("complaints-section"),
-        map: document.getElementById("map-section"),
-        escalations: document.getElementById("escalations-section"),
-        notifications: document.getElementById("notifications-section"),
-        profile: document.getElementById("profile-section")
+        profile: document.getElementById("profile-section"),
+        healthcare: document.getElementById("healthcare-section")
     };
 
     Object.values(sections).forEach(section => {
@@ -2009,17 +3040,9 @@ function switchTab(tab) {
         sections.complaints?.classList.remove("hidden");
         sections.map?.closest("section")?.classList.remove("hidden");
 
-    } else if (tab === "complaints") {
+    } else if (tab === "complaints" || tab === "water-queue") {
 
         sections.complaints?.classList.remove("hidden");
-
-    } else if (tab === "map") {
-
-        sections.map?.closest("section")?.classList.remove("hidden");
-
-    } else if (tab === "escalations") {
-
-        sections.escalations?.closest("section")?.classList.remove("hidden");
 
     } else {
 
@@ -2029,7 +3052,9 @@ function switchTab(tab) {
     document.querySelectorAll(".nav-link").forEach(link => {
 
         const active =
-            link.dataset.tab === tab;
+            link.dataset.tab === tab &&
+            (tab !== "water-queue" ||
+             link.dataset.waterSubtype === window.activeWaterSubtype);
 
         link.classList.toggle(
             "bg-nivada-accent",
@@ -2051,6 +3076,10 @@ function switchTab(tab) {
 
         document.getElementById("sidebar")
             .classList.add("-translate-x-full");
+    }
+
+    if (leavingWaterQueue) {
+        loadOfficerComplaints(false);
     }
 }
 
@@ -2139,6 +3168,212 @@ async function handleLogout() {
 }
 
 
+let wasteDriverMap = null;
+let wasteDriverMarkers = [];
+
+function initializeWasteDriverMap() {
+    if (wasteDriverMap || typeof L === "undefined") return;
+
+    wasteDriverMap = L.map("waste-driver-map").setView([20.5937, 78.9629], 5);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(wasteDriverMap);
+}
+
+function formatWasteDriverLastUpdate(driver) {
+    const age = Number(driver.last_update_age_seconds);
+
+    if (Number.isFinite(age) && age >= 0) {
+        if (age < 60) return `${Math.floor(age)} seconds ago`;
+        if (age < 3600) return `${Math.floor(age / 60)} minutes ago`;
+        return `${Math.floor(age / 3600)} hours ago`;
+    }
+
+    if (driver.gps_updated_at) {
+        const date = new Date(driver.gps_updated_at);
+        if (!Number.isNaN(date.getTime())) return date.toLocaleString();
+    }
+
+    return "No GPS update";
+}
+
+function r9yMnTm4NSzvG9rrwjM2ec8xZgh1cafXH8(drivers) {
+    const container = document.getElementById("waste-driver-monitoring-list");
+    container.replaceChildren();
+
+    if (!drivers.length) {
+        const empty = document.createElement("p");
+        empty.className = "text-sm text-nivada-400 rounded-lg bg-white/5 p-4";
+        empty.textContent = "No approved drivers are currently assigned to your jurisdiction.";
+        container.appendChild(empty);
+        return;
+    }
+
+    drivers.forEach(driver => {
+        const card = document.createElement("article");
+        card.className = "rounded-xl border border-white/10 bg-white/5 p-4";
+
+        const top = document.createElement("div");
+        top.className = "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2";
+
+        const identity = document.createElement("div");
+
+        const name = document.createElement("p");
+        name.className = "text-white font-medium";
+        name.textContent = driver.name || "Unnamed driver";
+
+        const phone = document.createElement("p");
+        phone.className = "text-xs text-nivada-400 mt-1";
+        phone.textContent = driver.phone || "Phone not available";
+
+        identity.append(name, phone);
+
+        const status = document.createElement("span");
+        status.className = "text-xs font-semibold uppercase";
+
+        const statusValue = String(driver.status || "offline").toLowerCase();
+        status.textContent = statusValue;
+
+        if (statusValue === "active") {
+            status.classList.add("text-green-400");
+        } else if (statusValue === "stale") {
+            status.classList.add("text-amber-400");
+        } else {
+            status.classList.add("text-red-400");
+        }
+
+        top.append(identity, status);
+
+        const jurisdiction = document.createElement("p");
+        jurisdiction.className = "text-xs text-nivada-300 mt-3";
+        jurisdiction.textContent = Array.isArray(driver.jurisdiction_path)
+            ? driver.jurisdiction_path.join(" > ")
+            : driver.jurisdiction?.path || driver.jurisdiction_level || "Jurisdiction unavailable";
+
+        const updated = document.createElement("p");
+        updated.className = "text-xs text-nivada-400 mt-1";
+        updated.textContent = `Last GPS update: ${formatWasteDriverLastUpdate(driver)}`;
+
+        card.append(top, jurisdiction, updated);
+        container.appendChild(card);
+    });
+}
+
+async function loadWasteDriverMonitoring() {
+    const section = document.getElementById("waste-driver-monitoring-section");
+    const message = document.getElementById("waste-driver-monitoring-message");
+
+    if (!section || !currentOfficer) return;
+
+    const department = String(currentOfficer?.department?.name || "")
+        .trim()
+        .toLowerCase();
+
+    if (department !== "waste management") {
+        section.classList.add("hidden");
+        return;
+    }
+
+    section.classList.remove("hidden");
+    message.textContent = "Refreshing driver monitoring...";
+
+    try {
+        const response = await fetch("/api/waste/officer/monitoring", {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store"
+        });
+
+        if (response.status === 401 || response.status === 403) {
+            throw new Error("You are not authorized to view waste driver monitoring.");
+        }
+
+        if (!response.ok) {
+            throw new Error(`Monitoring request failed (${response.status}).`);
+        }
+
+        const data = await response.json();
+        const drivers = Array.isArray(data.drivers) ? data.drivers : [];
+
+        const counts = {
+            active: drivers.filter(d => String(d.status).toLowerCase() === "active").length,
+            stale: drivers.filter(d => String(d.status).toLowerCase() === "stale").length,
+            offline: drivers.filter(d => String(d.status).toLowerCase() === "offline").length
+        };
+
+        document.getElementById("waste-monitor-active").textContent = counts.active;
+        document.getElementById("waste-monitor-stale").textContent = counts.stale;
+        document.getElementById("waste-monitor-offline").textContent = counts.offline;
+
+        r9yMnTm4NSzvG9rrwjM2ec8xZgh1cafXH8(drivers);
+
+        initializeWasteDriverMap();
+
+        if (wasteDriverMap) {
+            wasteDriverMarkers.forEach(marker => wasteDriverMap.removeLayer(marker));
+            wasteDriverMarkers = [];
+
+            const activeDrivers = drivers.filter(driver =>
+                String(driver.status).toLowerCase() === "active" &&
+                driver.location &&
+                driver.location.latitude !== null &&
+                driver.location.longitude !== null &&
+                Number(driver.location.accuracy_m) > 0 &&
+                Number(driver.location.accuracy_m) <= 50 &&
+                Number.isFinite(Number(driver.location.latitude)) &&
+                Number.isFinite(Number(driver.location.longitude))
+            );
+
+            activeDrivers.forEach(driver => {
+                const lat = Number(driver.location.latitude);
+                const lon = Number(driver.location.longitude);
+
+                if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+
+                const marker = L.marker([lat, lon]).addTo(wasteDriverMap);
+                const markerLabel = document.createElement("span");
+                markerLabel.textContent = driver.name || "Waste driver";
+                marker.bindPopup(markerLabel);
+                wasteDriverMarkers.push(marker);
+            });
+
+            if (wasteDriverMarkers.length) {
+                const group = L.featureGroup(wasteDriverMarkers);
+                wasteDriverMap.fitBounds(group.getBounds().pad(0.2), {
+                    maxZoom: 15
+                });
+            }
+
+            setTimeout(() => wasteDriverMap.invalidateSize(), 100);
+        } else {
+            message.textContent = "Map library unavailable. Driver list is still available.";
+        }
+
+        const lastRefresh = document.getElementById("waste-monitor-last-refresh");
+        lastRefresh.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+
+        if (!drivers.length) {
+            message.textContent = data.message ||
+                "No approved drivers are assigned to your approved jurisdiction.";
+        } else {
+            message.textContent =
+                `${drivers.length} approved driver(s) found in your jurisdiction.`;
+        }
+    } catch (error) {
+        console.error("Waste driver monitoring error:", error);
+        if (wasteDriverMap) {
+            wasteDriverMarkers.forEach(marker => wasteDriverMap.removeLayer(marker));
+            wasteDriverMarkers = [];
+        }
+        document.getElementById("waste-driver-monitoring-list")?.replaceChildren();
+        document.getElementById("waste-monitor-active").textContent = "—";
+        document.getElementById("waste-monitor-stale").textContent = "—";
+        document.getElementById("waste-monitor-offline").textContent = "—";
+        message.textContent = error.message || "Unable to load driver monitoring.";
+    }
+}
 document.addEventListener("keydown", event => {
 
     if (event.key === "Escape") {
@@ -2166,5 +3401,13 @@ setInterval(() => {
 
 </body>
 </html>
+
+
+
+
+
+
+
+
 
 

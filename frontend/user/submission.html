@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -39,6 +39,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' crossorigin='' />
+    <script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js' integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=' crossorigin=''></script>
     <style>
         @keyframes pulse-slow {
             0%, 100% { opacity: 0.3; transform: scale(1); }
@@ -84,7 +86,376 @@
                 scroll-behavior: auto !important;
             }
         }
-    </style>
+
+        /* NIVADA Three.js smart-city experience */
+        .city-experience {
+            position: relative;
+            height: 390px;
+            overflow: hidden;
+            isolation: isolate;
+            border: 1px solid rgba(56,189,248,.25);
+            border-radius: 28px;
+            background: radial-gradient(ellipse at 50% 100%, #12365a 0%, #091525 48%, #070b14 100%);
+            box-shadow: 0 25px 80px rgba(2,132,199,.13);
+        }
+        #nivada3DScene {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: pan-y;
+        }
+        #nivada3DScene canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .city-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 25px;
+            background: linear-gradient(90deg,rgba(5,12,25,.88),rgba(5,12,25,.35) 55%,transparent);
+        }
+        .city-overlay > * { pointer-events: auto; }
+        .city-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            width: fit-content;
+            border: 1px solid rgba(56,189,248,.3);
+            border-radius: 30px;
+            background: rgba(8,30,52,.65);
+            color: #7dd3fc;
+            font-size: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .city-title {
+            max-width: 480px;
+            font-size: clamp(26px,4vw,43px);
+            line-height: 1.1;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            color: white;
+        }
+        .city-title span { color: #38bdf8; }
+        .city-description {
+            max-width: 390px;
+            margin-top: 10px;
+            font-size: 12px;
+            line-height: 1.7;
+            color: #b7c9df;
+        }
+        .city-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .city-control-hint {
+            font-size: 10px;
+            color: #94a3b8;
+        }
+        .city-status {
+            font-size: 10px;
+            color: #67e8f9;
+        }
+        @media(max-width:640px) {
+            .city-experience { height: 330px; border-radius: 20px; }
+            .city-overlay { padding: 18px; }
+            .city-description { max-width: 260px; }
+        }
+        @media(prefers-reduced-motion:reduce) {
+            .city-experience { scroll-behavior: auto; }
+        }
+
+    /* CIVIX CINEMATIC INTERFACE UPGRADE V1 */
+
+        /* CIVIX CINEMATIC INTERFACE UPGRADE V1 */
+
+        @keyframes civix-panel-enter {
+            from {
+                opacity: 0;
+                transform: perspective(1000px) translateY(24px) rotateX(3deg);
+            }
+            to {
+                opacity: 1;
+                transform: perspective(1000px) translateY(0) rotateX(0);
+            }
+        }
+
+        @keyframes civix-border-glow {
+            0%, 100% { border-color: rgba(56,189,248,.16); }
+            50% { border-color: rgba(56,189,248,.48); }
+        }
+
+        @keyframes civix-light-sweep {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        @keyframes civix-success-pulse {
+            0%, 100% { box-shadow: 0 0 15px rgba(52,211,153,.08); }
+            50% { box-shadow: 0 0 35px rgba(52,211,153,.22); }
+        }
+
+        #submissionCardContainer {
+            background:
+                radial-gradient(ellipse at 0% 0%, rgba(14,165,233,.09), transparent 48%),
+                linear-gradient(145deg, rgba(17,27,45,.96), rgba(7,14,27,.96));
+            border: 1px solid rgba(56,189,248,.22);
+            box-shadow:
+                0 25px 80px rgba(0,0,0,.38),
+                inset 0 1px 0 rgba(255,255,255,.045);
+            transform-style: preserve-3d;
+            transition: border-color .4s ease, box-shadow .4s ease;
+        }
+
+        #submissionCardContainer:hover {
+            border-color: rgba(56,189,248,.42);
+            box-shadow:
+                0 30px 90px rgba(2,132,199,.13),
+                inset 0 1px 0 rgba(255,255,255,.07);
+        }
+
+        #complaintForm > div {
+            position: relative;
+            padding: clamp(14px, 2vw, 22px);
+            border: 1px solid rgba(71,104,139,.20);
+            border-radius: 22px;
+            background:
+                linear-gradient(135deg, rgba(30,48,72,.35), rgba(10,19,34,.30));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.025);
+            transform: translateZ(0);
+            transition:
+                transform .35s cubic-bezier(.2,.8,.2,1),
+                border-color .35s ease,
+                background .35s ease,
+                box-shadow .35s ease;
+            animation: civix-panel-enter .7s cubic-bezier(.2,.8,.2,1) both;
+        }
+
+        #complaintForm > div:nth-child(1) { animation-delay: .08s; }
+        #complaintForm > div:nth-child(2) { animation-delay: .16s; }
+        #complaintForm > div:nth-child(3) { animation-delay: .24s; }
+        #complaintForm > div:nth-child(4) { animation-delay: .32s; }
+        #complaintForm > div:nth-child(5) { animation-delay: .40s; }
+
+        #complaintForm > div:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56,189,248,.38);
+            background:
+                linear-gradient(135deg, rgba(22,53,79,.46), rgba(10,19,34,.48));
+            box-shadow:
+                0 15px 35px rgba(0,0,0,.16),
+                0 0 25px rgba(14,165,233,.055);
+        }
+
+        #complaintForm input:not([type="checkbox"]):not([type="radio"]),
+        #complaintForm textarea,
+        #complaintForm select {
+            background-color: rgba(5,13,26,.88);
+            border: 1px solid rgba(100,130,163,.30);
+            box-shadow: inset 0 2px 10px rgba(0,0,0,.16);
+            transition:
+                border-color .25s ease,
+                box-shadow .25s ease,
+                background-color .25s ease,
+                transform .25s ease;
+        }
+
+        #complaintForm input:focus,
+        #complaintForm textarea:focus,
+        #complaintForm select:focus {
+            border-color: #38bdf8 !important;
+            background-color: rgba(8,24,43,.98);
+            box-shadow:
+                0 0 0 3px rgba(56,189,248,.12),
+                0 0 24px rgba(14,165,233,.13),
+                inset 0 2px 8px rgba(0,0,0,.16) !important;
+            transform: translateY(-1px);
+        }
+
+        #complaintForm textarea {
+            min-height: 145px;
+            line-height: 1.8;
+        }
+
+        #complaintForm input::placeholder,
+        #complaintForm textarea::placeholder {
+            color: #64748b;
+        }
+
+        #complaintForm button:not(:disabled),
+        header button,
+        #successScreenContainer button {
+            position: relative;
+            overflow: hidden;
+            transform: translateZ(0);
+            transition:
+                transform .25s cubic-bezier(.2,.8,.2,1),
+                box-shadow .25s ease,
+                border-color .25s ease,
+                filter .25s ease;
+        }
+
+        #complaintForm button:not(:disabled)::before,
+        #successScreenContainer button::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                110deg,
+                transparent 20%,
+                rgba(255,255,255,.14) 48%,
+                transparent 76%
+            );
+            background-size: 220% 100%;
+            background-position: 150% 0;
+            transition: background-position .65s ease;
+        }
+
+        #complaintForm button:not(:disabled):hover,
+        header button:hover,
+        #successScreenContainer button:hover {
+            transform: translateY(-3px) scale(1.015);
+            filter: brightness(1.12);
+            box-shadow:
+                0 12px 28px rgba(14,165,233,.17),
+                0 0 18px rgba(56,189,248,.10);
+        }
+
+        #complaintForm button:not(:disabled):hover::before,
+        #successScreenContainer button:hover::before {
+            background-position: -100% 0;
+        }
+
+        #complaintForm button:not(:disabled):active,
+        header button:active,
+        #successScreenContainer button:active {
+            transform: translateY(0) scale(.97);
+        }
+
+        #submitComplaintBtn {
+            min-height: 62px;
+            border: 1px solid rgba(125,211,252,.42);
+            background-size: 200% 100%;
+            box-shadow:
+                0 12px 35px rgba(2,132,199,.24),
+                inset 0 1px 0 rgba(255,255,255,.18);
+            animation: civix-border-glow 3s ease-in-out infinite;
+        }
+
+        #submitComplaintBtn:hover:not(:disabled) {
+            box-shadow:
+                0 15px 42px rgba(2,132,199,.38),
+                0 0 30px rgba(56,189,248,.22);
+        }
+
+        #submitComplaintBtn:disabled {
+            cursor: not-allowed;
+            opacity: .65;
+            filter: grayscale(.2);
+        }
+
+        #voiceBtn {
+            box-shadow: 0 5px 18px rgba(14,165,233,.13);
+        }
+
+        #geoBtn {
+            box-shadow: 0 4px 16px rgba(14,165,233,.08);
+        }
+
+        #locationConfirmationCard {
+            animation: civix-panel-enter .45s ease both;
+            border-color: rgba(52,211,153,.28);
+            box-shadow: 0 0 24px rgba(52,211,153,.07);
+        }
+
+        #successScreenContainer {
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(14,165,233,.14), transparent 55%),
+                linear-gradient(145deg, rgba(17,27,45,.98), rgba(7,14,27,.98));
+            border-color: rgba(56,189,248,.3);
+            box-shadow: 0 25px 90px rgba(0,0,0,.38);
+        }
+
+        #successScreenContainer:not(.hidden) {
+            animation: civix-panel-enter .7s cubic-bezier(.2,.8,.2,1) both;
+        }
+
+        #successScreenContainer .rounded-2xl {
+            transition:
+                transform .3s ease,
+                border-color .3s ease,
+                box-shadow .3s ease;
+        }
+
+        #successScreenContainer .rounded-2xl:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56,189,248,.35);
+            box-shadow: 0 12px 30px rgba(14,165,233,.09);
+        }
+
+        #hospitalCards > *,
+        #electricityProviderDetails,
+        #electricityProviderActions {
+            animation: civix-panel-enter .5s ease both;
+        }
+
+        .city-experience {
+            box-shadow:
+                0 25px 80px rgba(2,132,199,.16),
+                0 0 0 1px rgba(56,189,248,.06),
+                inset 0 1px 0 rgba(255,255,255,.07);
+        }
+
+        @media (max-width: 640px) {
+            #submissionCardContainer {
+                padding: 14px;
+                border-radius: 22px;
+            }
+
+            #complaintForm > div {
+                padding: 13px;
+                border-radius: 17px;
+            }
+
+            #submitComplaintBtn {
+                min-height: 58px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #complaintForm > div,
+            #locationConfirmationCard,
+            #successScreenContainer:not(.hidden),
+            #hospitalCards > *,
+            #electricityProviderDetails,
+            #electricityProviderActions,
+            #submitComplaintBtn {
+                animation: none !important;
+            }
+
+            #complaintForm > div,
+            #complaintForm button,
+            #complaintForm input,
+            #complaintForm textarea,
+            #complaintForm select,
+            #successScreenContainer * {
+                transition: none !important;
+                transform: none !important;
+            }
+        }
+
+</style>
 </head>
 <body class="bg-nivada-bg text-slate-100 font-sans min-h-screen relative overflow-x-hidden selection:bg-sky-500 selection:text-white">
 
@@ -163,6 +534,31 @@
     </header>
 
     <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 relative z-10">
+
+        <!-- Interactive Three.js Smart City -->
+        <section class="city-experience mb-9" aria-label="Interactive 3D smart city">
+            <div id="nivada3DScene"></div>
+            <div class="city-overlay">
+                <div>
+                    <div class="city-tag">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        CIVIC DIGITAL TWIN
+                    </div>
+                    <h2 class="city-title mt-5">
+                        Build a better<br><span>connected city.</span>
+                    </h2>
+                    <p class="city-description">
+                        Report infrastructure problems. Help authorities
+                        identify issues and improve your community.
+                    </p>
+                </div>
+                <div class="city-controls">
+                    <span class="city-control-hint">DRAG TO EXPLORE THE CITY</span>
+                    <span id="city3DStatus" class="city-status">INITIALIZING 3D...</span>
+                </div>
+            </div>
+        </section>
+
         
         <!-- Page Header & Breadcrumb -->
         <div class="mb-10 text-center opacity-0 animate-[fadeIn_0.6s_ease-out_forwards]" style="animation-delay: 0.1s;">
@@ -240,6 +636,23 @@
                             <span>Description looks good</span>
                         </p>
                     </div>
+                </div>
+
+                <!-- Waste location classification -->
+                <div class="space-y-3 pt-2 border-t border-slate-800/80">
+                    <label for="wasteLocationType" class="block text-sm font-bold text-white">
+                        Waste Location Type
+                        <span class="text-xs text-slate-400 font-normal">(For Waste complaints only)</span>
+                    </label>
+                    <p class="text-xs text-slate-400">
+                        Select where the waste problem is located. Leave blank for other complaint categories.
+                    </p>
+                    <select id="wasteLocationType"
+                        class="w-full p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-slate-200 text-sm focus:outline-none focus:border-sky-500">
+                        <option value="">Not applicable</option>
+                        <option value="Household">Household</option>
+                        <option value="Public Place">Public Place</option>
+                    </select>
                 </div>
 
                 <!-- Section 3: Complaint Location -->
@@ -373,7 +786,147 @@
                     </div>
                 </div>
 
-                <!-- Action Buttons -->
+                <!-- Healthcare AI Prediction Status -->
+<div id="healthcarePredictionPanel" class="hidden p-4 rounded-2xl bg-slate-900/70 border border-sky-500/20 text-left space-y-3">
+    <h3 class="text-sm font-bold text-white">
+        <i class="fa-solid fa-brain text-sky-400 mr-2"></i>
+        Healthcare AI Classification
+    </h3>
+    <p id="healthcarePredictionMessage" class="text-xs text-slate-300" aria-live="polite">
+        Waiting for AI classification...
+    </p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-800/80">
+            <p class="text-slate-400">Predicted Profession</p>
+            <p id="predictedProfession" class="text-white font-semibold mt-1">Processing...</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-800/80">
+            <p class="text-slate-400">Required Service</p>
+            <p id="predictedService" class="text-white font-semibold mt-1">Processing...</p>
+        </div>
+    </div>
+</div>
+
+<!-- General AI Classification Status -->
+<div id="complaintClassificationStatus"
+     class="hidden mt-4 p-4 rounded-2xl bg-slate-900/70 border border-slate-500/30 text-left space-y-2">
+    <h3 class="text-sm font-bold text-white">
+        <i class="fa-solid fa-circle-info text-slate-400 mr-2"></i>
+        Complaint Processing Status
+    </h3>
+    <p id="complaintClassificationMessage"
+       class="text-xs text-slate-300"
+       aria-live="polite">
+        Your complaint has been submitted. Classification status is being checked.
+    </p>
+</div>
+
+<!-- Electricity AI Classification -->
+<div id="electricityClassificationPanel"
+     class="hidden mt-4 p-4 rounded-2xl bg-slate-900/70 border border-amber-500/20 text-left space-y-3">
+    <h3 class="text-sm font-bold text-white">
+        <i class="fa-solid fa-bolt text-amber-400 mr-2"></i>
+        Electricity Complaint Classification
+    </h3>
+
+    <p id="electricityClassificationMessage"
+       class="text-xs text-slate-300"
+       aria-live="polite">
+        Checking Electricity classification...
+    </p>
+
+    <div class="p-3 rounded-xl bg-slate-800/80">
+        <p class="text-xs text-slate-400">Predicted complaint type</p>
+        <p id="electricityPredictedSubtype"
+           class="text-sm text-white font-semibold mt-1">
+            Processing...
+        </p>
+    </div>
+
+    <p id="electricityReviewStatus"
+       class="text-xs text-amber-300"
+       aria-live="polite"></p>
+
+    <div id="electricityLiveWireWarning"
+         class="hidden p-3 rounded-xl border border-red-500/40 bg-red-950/40">
+        <p class="text-sm font-bold text-red-300">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+            Possible fallen or exposed live wire
+        </p>
+        <p class="text-xs text-red-200 mt-2">
+            Stay away. Do not touch the wire or nearby objects.
+            Keep other people away and contact the appropriate
+            emergency service or electricity provider. Wait for
+            authorized personnel.
+        </p>
+    </div>
+
+    <p id="electricityProviderNotice"
+       class="text-xs text-slate-400"
+       aria-live="polite">
+        Provider details require verified service-area information.
+    </p>
+</div>
+
+<!-- Verified Electricity Provider Selection -->
+<div id="electricityProviderSelection"
+     class="hidden mt-4 p-4 rounded-2xl bg-slate-900/70 border border-sky-500/20 text-left space-y-3">
+
+    <h3 class="text-sm font-bold text-white">
+        <i class="fa-solid fa-plug text-sky-400 mr-2"></i>
+        Electricity Service Provider
+    </h3>
+
+    <p id="electricityProviderSelectionMessage"
+       class="text-xs text-slate-300"
+       aria-live="polite"></p>
+
+    <div id="electricityProviderDetails"
+         class="hidden p-3 rounded-xl bg-slate-800/80 space-y-3">
+
+        <div>
+            <p class="text-xs text-slate-400">Verified provider</p>
+            <p id="electricityProviderName"
+               class="text-sm font-bold text-white mt-1"></p>
+            <p id="electricityProviderCoverage"
+               class="text-xs text-slate-400 mt-1"></p>
+        </div>
+
+        <button id="electricityProviderSelectButton"
+                type="button"
+                class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">
+            Select This Provider
+        </button>
+    </div>
+
+    <div id="electricityProviderActions"
+         class="hidden space-y-2 border-t border-slate-700 pt-3">
+
+        <p class="text-xs text-emerald-300 font-semibold">
+            Provider selection saved successfully.
+        </p>
+
+        <div id="electricityProviderActionLinks"
+             class="flex flex-col gap-2 text-xs"></div>
+    </div>
+</div>
+
+<!-- Matching Hospitals -->
+<div id="hospitalRecommendations" class="hidden mt-5 space-y-4 text-left">
+    <div>
+        <h3 class="text-sm font-bold text-white">
+            <i class="fa-solid fa-hospital text-sky-400 mr-2"></i>
+            Recommended Hospitals
+        </h3>
+        <p id="hospitalMatchMessage" class="text-xs text-slate-400 mt-1" aria-live="polite">
+            Finding eligible hospitals...
+        </p>
+    </div>
+    <div id="hospitalMap" class="w-full h-72 rounded-xl border border-slate-700 overflow-hidden mb-4"></div>
+      <div id="hospitalCards" class="space-y-3"></div>
+</div>
+
+<!-- Action Buttons -->
                 <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
                     <button onclick="resetSubmissionForm()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-200 transition-all border border-slate-700">
                         Submit Another Complaint
@@ -400,6 +953,8 @@
         };
 
         let submittedComplaint = null;
+let predictionPolling = false;
+let predictionPollTimer = null;
 let speechRecognition = null;
 let isVoiceListening = false;
 let voiceLastError = "";
@@ -981,6 +1536,16 @@ function validateDescription(value) {
                     address
                 );
 
+                const wasteLocationType =
+                    document.getElementById("wasteLocationType").value;
+
+                if (wasteLocationType) {
+                    formData.append(
+                        "waste_location_type",
+                        wasteLocationType
+                    );
+                }
+
                 if (
                     complaintState.latitude !== null
                 ) {
@@ -1030,6 +1595,10 @@ function validateDescription(value) {
 
                 submittedComplaint = result;
 
+                if (result.complaint_id) {
+                    pollComplaintClassification(result.complaint_id);
+                }
+
                 document.getElementById(
                     "generatedComplaintNumber"
                 ).textContent =
@@ -1051,16 +1620,6 @@ function validateDescription(value) {
                         "opacity-100"
                     );
                 }, 20);
-
-                const processing =
-                    success.querySelector(
-                        ".fa-circle-notch"
-                    );
-
-                if (processing) {
-                    processing.className =
-                        "fa-solid fa-circle-check";
-                }
 
                 showToast(
                     "Complaint Submitted",
@@ -1100,7 +1659,781 @@ function validateDescription(value) {
         }
 
 
+        function waitForPrediction(ms) {
+            return new Promise(resolve => {
+                predictionPollTimer = setTimeout(resolve, ms);
+            });
+        }
+
+        function addElectricityProviderLink(container, label, href) {
+            const link = document.createElement("a");
+            link.textContent = label;
+            link.href = href;
+            link.className =
+                "inline-flex items-center gap-2 text-sky-300 hover:text-sky-200 underline break-all";
+
+            if (href.startsWith("https://")) {
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+            }
+
+            container.appendChild(link);
+        }
+
+        function showElectricityProviderActions(provider) {
+            const actions = document.getElementById(
+                "electricityProviderActions"
+            );
+            const links = document.getElementById(
+                "electricityProviderActionLinks"
+            );
+
+            links.replaceChildren();
+
+            if (provider.website_url) {
+                try {
+                    const website = new URL(provider.website_url);
+
+                    if (website.protocol === "https:") {
+                        addElectricityProviderLink(
+                            links,
+                            "Open official provider website",
+                            website.href
+                        );
+                    }
+                } catch (error) {
+                    console.warn("Invalid provider website URL");
+                }
+            }
+
+            if (provider.customer_care_phone) {
+                const phone = String(provider.customer_care_phone).trim();
+
+                if (phone) {
+                    addElectricityProviderLink(
+                        links,
+                        "Call customer care: " + phone,
+                        "tel:" + phone
+                    );
+                }
+            }
+
+            if (provider.customer_care_email) {
+                const email = String(provider.customer_care_email).trim();
+
+                if (email) {
+                    addElectricityProviderLink(
+                        links,
+                        "Email customer care: " + email,
+                        "mailto:" + email
+                    );
+                }
+            }
+
+            if (!links.children.length) {
+                const message = document.createElement("p");
+                message.className = "text-xs text-slate-400";
+                message.textContent =
+                    "No verified contact details are available for this provider.";
+                links.appendChild(message);
+            }
+
+            actions.classList.remove("hidden");
+        }
+
+        async function loadElectricityProvider(complaintId) {
+            const panel = document.getElementById(
+                "electricityProviderSelection"
+            );
+            const message = document.getElementById(
+                "electricityProviderSelectionMessage"
+            );
+            const details = document.getElementById(
+                "electricityProviderDetails"
+            );
+            const actions = document.getElementById(
+                "electricityProviderActions"
+            );
+            const selectButton = document.getElementById(
+                "electricityProviderSelectButton"
+            );
+
+            panel.classList.remove("hidden");
+            details.classList.add("hidden");
+            actions.classList.add("hidden");
+            message.textContent =
+                "Checking verified provider coverage for your complaint location...";
+
+            try {
+                const response = await fetch(
+                    `/api/user/complaints/${complaintId}/electricity-provider`,
+                    {
+                        method: "GET",
+                        credentials: "include",
+                        headers: {
+                            "Accept": "application/json"
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Unable to retrieve provider information."
+                    );
+                }
+
+                if (data.status !== "provider_available" || !data.provider) {
+                    message.textContent =
+                        data.message ||
+                        "A unique verified provider could not be identified for this complaint location. Manual verification is required.";
+                    return;
+                }
+
+                const provider = data.provider;
+
+                document.getElementById(
+                    "electricityProviderName"
+                ).textContent = provider.name || "Verified provider";
+
+                document.getElementById(
+                    "electricityProviderCoverage"
+                ).textContent =
+                    "Matched coverage: " +
+                    (
+                        Array.isArray(provider.matched_coverage_levels)
+                            ? provider.matched_coverage_levels.join(", ")
+                            : "Verified service area"
+                    );
+
+                message.textContent =
+                    "A verified provider is available for your complaint location. Confirm your provider below.";
+
+                details.classList.remove("hidden");
+
+                selectButton.disabled = false;
+                selectButton.textContent = "Select This Provider";
+
+                selectButton.onclick = async () => {
+                    if (!csrfToken) {
+                        message.textContent =
+                            "Security token unavailable. Refresh the page and try again.";
+                        return;
+                    }
+
+                    selectButton.disabled = true;
+                    selectButton.textContent = "Saving selection...";
+
+                    try {
+                        const selectionResponse = await fetch(
+                            `/api/user/complaints/${complaintId}/electricity-provider`,
+                            {
+                                method: "POST",
+                                credentials: "include",
+                                headers: {
+                                    "Accept": "application/json",
+                                    "Content-Type": "application/json",
+                                    "X-CSRF-Token": csrfToken
+                                },
+                                body: JSON.stringify({
+                                    provider_id: provider.id
+                                })
+                            }
+                        );
+
+                        const selectionData =
+                            await selectionResponse.json();
+
+                        if (!selectionResponse.ok) {
+                            throw new Error(
+                                selectionData.detail ||
+                                "Provider selection could not be saved."
+                            );
+                        }
+
+                        selectButton.textContent = "Provider selected";
+                        message.textContent =
+                            "Your provider selection has been saved. Use the verified contact details below to contact the provider directly.";
+
+                        showElectricityProviderActions(provider);
+
+                    } catch (error) {
+                        console.error(
+                            "Electricity provider selection error:",
+                            error
+                        );
+
+                        selectButton.disabled = false;
+                        selectButton.textContent = "Retry Selection";
+                        message.textContent =
+                            error.message ||
+                            "Unable to save provider selection. Please try again.";
+                    }
+                };
+
+            } catch (error) {
+                console.error(
+                    "Electricity provider lookup error:",
+                    error
+                );
+
+                message.textContent =
+                    error.message ||
+                    "Provider information is temporarily unavailable. Manual verification is required.";
+            }
+        }
+
+        async function pollComplaintClassification(complaintId) {
+            if (!complaintId || predictionPolling) return;
+
+            predictionPolling = true;
+
+            const electricityPanel =
+                document.getElementById("electricityClassificationPanel");
+            const classificationMessage =
+                document.getElementById("electricityClassificationMessage");
+            const subtypeElement =
+                document.getElementById("electricityPredictedSubtype");
+            const reviewElement =
+                document.getElementById("electricityReviewStatus");
+            const hazardElement =
+                document.getElementById("electricityLiveWireWarning");
+            const providerNotice =
+                document.getElementById("electricityProviderNotice");
+
+            const showElectricityPanel = () => {
+                electricityPanel.classList.remove("hidden");
+            };
+
+            let handedOffToHealthcare = false;
+
+            try {
+                for (let attempt = 0; attempt < 30; attempt++) {
+                    if (!predictionPolling) return;
+
+                    const response = await fetch(
+                        `/api/user/complaints/${complaintId}`,
+                        {
+                            method: "GET",
+                            credentials: "include",
+                            headers: { "Accept": "application/json" }
+                        }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            `Complaint status request failed (${response.status})`
+                        );
+                    }
+
+                    const complaint = await response.json();
+
+                    if (!predictionPolling) return;
+
+                    const aiStatus =
+                        String(complaint.ai_status || "").toLowerCase();
+
+                    if (aiStatus === "failed") {
+                        document.getElementById(
+                            "complaintClassificationStatus"
+                        ).classList.remove("hidden");
+
+                        document.getElementById(
+                            "complaintClassificationMessage"
+                        ).textContent =
+                            "AI classification could not be completed. Your complaint remains submitted. Please check your complaint dashboard or contact municipal support.";
+                        return;
+                    }
+
+                    if (aiStatus === "completed") {
+                        const category =
+                            String(complaint.category || "")
+                                .trim()
+                                .toLowerCase();
+
+                        if (category === "healthcare") {
+                            predictionPolling = false;
+                            handedOffToHealthcare = true;
+                            await pollHealthcarePredictions(complaintId);
+                            return;
+                        }
+
+                        if (category === "electricity") {
+                            showElectricityPanel();
+
+                            subtypeElement.textContent =
+                                complaint.electricity_subtype ||
+                                "Awaiting manual classification";
+
+                            const needsReview =
+                                complaint.electricity_review_required === true ||
+                                [
+                                    "review_required",
+                                    "manual_review",
+                                    "unavailable"
+                                ].includes(
+                                    String(
+                                        complaint.electricity_subtype_status || ""
+                                    ).toLowerCase()
+                                );
+
+                            reviewElement.textContent = needsReview
+                                ? "Human verification is required. Your complaint has not been automatically confirmed."
+                                : complaint.electricity_subtype_status ===
+                                  "manually_reviewed"
+                                    ? "Your complaint type has been verified by an officer."
+                                    : "Electricity complaint classification completed.";
+
+                            const isHazard =
+                                complaint.electricity_review_reason ===
+                                "possible_live_wire_hazard";
+
+                            hazardElement.classList.toggle(
+                                "hidden",
+                                !isHazard
+                            );
+
+                            classificationMessage.textContent =
+                                "Your complaint has been identified as an Electricity complaint.";
+
+                            providerNotice.textContent =
+                                "Provider selection is awaiting verified electricity service-area information. Do not select an unverified provider. Your complaint remains registered with the municipal system.";
+
+                            await loadElectricityProvider(complaintId);
+                            return;
+                        }
+
+                        // Other categories need no specialist panel here.
+                        return;
+                    }
+
+                    if (
+                        aiStatus !== "queued" &&
+                        aiStatus !== "processing"
+                    ) {
+                        document.getElementById(
+                            "complaintClassificationStatus"
+                        ).classList.remove("hidden");
+
+                        document.getElementById(
+                            "complaintClassificationMessage"
+                        ).textContent =
+                            "Your complaint is submitted. AI classification status is currently unavailable. Please check your dashboard later.";
+                        return;
+                    }
+
+                    await waitForPrediction(2000);
+                }
+
+                document.getElementById(
+                    "complaintClassificationStatus"
+                ).classList.remove("hidden");
+
+                document.getElementById(
+                    "complaintClassificationMessage"
+                ).textContent =
+                    "AI classification is taking longer than expected. Your complaint is submitted. Please check your dashboard later.";
+
+            } catch (error) {
+                console.error(
+                    "Complaint classification polling error:",
+                    error
+                );
+
+                document.getElementById(
+                    "complaintClassificationStatus"
+                ).classList.remove("hidden");
+
+                document.getElementById(
+                    "complaintClassificationMessage"
+                ).textContent =
+                    "Unable to retrieve classification right now. Your complaint is still submitted. Please check your dashboard later.";
+
+            } finally {
+                if (!handedOffToHealthcare) {
+                    predictionPolling = false;
+                }
+                predictionPollTimer = null;
+            }
+        }
+
+        async function pollHealthcarePredictions(complaintId) {
+            if (!complaintId || predictionPolling) return;
+
+            predictionPolling = true;
+
+            const panel = document.getElementById("healthcarePredictionPanel");
+            const message = document.getElementById("healthcarePredictionMessage");
+            const professionElement = document.getElementById("predictedProfession");
+            const serviceElement = document.getElementById("predictedService");
+
+            panel.classList.remove("hidden");
+            message.textContent = "Waiting for healthcare AI classification...";
+
+            try {
+                for (let attempt = 0; attempt < 30; attempt++) {
+                    if (!predictionPolling) return;
+
+                    const response = await fetch(
+                        `/api/user/healthcare/complaints/${complaintId}/predictions`,
+                        {
+                            method: "GET",
+                            credentials: "include",
+                            headers: { "Accept": "application/json" }
+                        }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(`Prediction request failed (${response.status})`);
+                    }
+
+                    const data = await response.json();
+                    const predictions = Array.isArray(data)
+                        ? data
+                        : (data.predictions || data.items || []);
+
+                    const profession = predictions.find(
+                        item => item.stage === "profession"
+                    );
+
+                    const service = predictions.find(
+                        item => item.stage === "service"
+                    );
+
+                    if (profession?.label) {
+                        professionElement.textContent = profession.label;
+                    }
+
+                    if (service?.label) {
+                        serviceElement.textContent = service.label;
+                    }
+
+                    const readyStatuses = [
+                        "completed",
+                        "manually_reviewed",
+                        "review_required"
+                    ];
+
+                    if (
+                        profession &&
+                        service &&
+                        readyStatuses.includes(profession.status) &&
+                        readyStatuses.includes(service.status)
+                    ) {
+                        message.textContent =
+                            "Healthcare classification completed. Finding matching hospitals...";
+                        await loadMatchingHospitals(complaintId);
+                        return;
+                    }
+
+                    message.textContent =
+                        "Healthcare AI is processing your complaint...";
+
+                    await waitForPrediction(2000);
+                }
+
+                message.textContent =
+                    "Classification is taking longer than expected. Check your dashboard later.";
+
+            } catch (error) {
+                console.error("Healthcare prediction polling error:", error);
+                message.textContent =
+                    "Unable to retrieve classification. Please check your dashboard later.";
+            } finally {
+                predictionPolling = false;
+                predictionPollTimer = null;
+            }
+        }
+
+        async function loadMatchingHospitals(complaintId) {
+            const panel = document.getElementById("hospitalRecommendations");
+            const message = document.getElementById("hospitalMatchMessage");
+            const cards = document.getElementById("hospitalCards");
+            const mapElement = document.getElementById("hospitalMap");
+
+            panel.classList.remove("hidden");
+            message.textContent = "Finding eligible hospitals...";
+            cards.replaceChildren();
+
+            try {
+                const response = await fetch(
+                    `/api/user/healthcare/complaints/${complaintId}/hospitals`,
+                    {
+                        method: "GET",
+                        credentials: "include",
+                        headers: { "Accept": "application/json" }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || `Hospital search failed (${response.status})`);
+                }
+
+                if (data.is_provisional) {
+                    message.textContent =
+                        "Matching hospitals are shown using the predicted profession and service. Selection is disabled until officer review is complete.";
+                }
+
+                const hospitals = Array.isArray(data.items) ? data.items : [];
+
+                if (!hospitals.length) {
+                    message.textContent =
+                        "No eligible hospitals currently match this profession and service.";
+                    return;
+                }
+
+                message.textContent =
+                    `${hospitals.length} eligible hospital(s) found for ${data.profession} â€” ${data.service}.`;
+
+                let map = null;
+                const markers = new Map();
+                const bounds = [];
+
+                if (typeof L !== "undefined") {
+                    try {
+
+                if (window.civixHospitalMap) {
+                    window.civixHospitalMap.remove();
+                    window.civixHospitalMap = null;
+                }
+
+                mapElement.replaceChildren();
+
+                const validHospitals = hospitals.filter(hospital =>
+                    Number.isFinite(Number(hospital.latitude)) &&
+                    Number.isFinite(Number(hospital.longitude)) &&
+                    hospital.latitude !== null &&
+                    hospital.longitude !== null &&
+                    Number(hospital.latitude) >= -90 &&
+                    Number(hospital.latitude) <= 90 &&
+                    Number(hospital.longitude) >= -180 &&
+                    Number(hospital.longitude) <= 180
+                );
+
+                map = L.map(mapElement);
+                window.civixHospitalMap = map;
+
+                L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    maxZoom: 19,
+                    attribution: "&copy; OpenStreetMap contributors"
+                }).addTo(map);
+
+                validHospitals.forEach(hospital => {
+                    const lat = Number(hospital.latitude);
+                    const lng = Number(hospital.longitude);
+                    const marker = L.marker([lat, lng]).addTo(map);
+
+                    const popup = document.createElement("div");
+                    const popupName = document.createElement("strong");
+                    popupName.textContent = hospital.name || "Hospital";
+                    const popupAddress = document.createElement("div");
+                    popupAddress.textContent = hospital.address || "Address unavailable";
+                    popup.append(popupName, popupAddress);
+
+                    marker.bindPopup(popup);
+                    markers.set(String(hospital.id), marker);
+                    bounds.push([lat, lng]);
+
+                    marker.on("click", () => {
+                        const card = document.getElementById(
+                            `hospital-card-${hospital.id}`
+                        );
+                        if (card) {
+                            card.scrollIntoView({ behavior: "smooth", block: "center" });
+                            card.classList.add("ring-2", "ring-sky-400");
+                        }
+                    });
+                });
+
+                    } catch (mapError) {
+                        console.warn("Hospital map initialization failed:", mapError);
+                        map = null;
+                        markers.clear();
+                        mapElement.textContent =
+                            "Map unavailable. Hospital list is still available.";
+                    }
+                } else {
+                    mapElement.textContent = "Map unavailable. Hospital list is still available.";
+                }
+
+                hospitals.forEach(hospital => {
+                    const card = document.createElement("article");
+                    card.id = `hospital-card-${hospital.id}`;
+                    card.className =
+                        "p-4 rounded-xl bg-slate-800/80 border border-slate-700 space-y-2 cursor-pointer";
+
+                    const name = document.createElement("h4");
+                    name.className = "text-sm font-bold text-white";
+                    name.textContent = hospital.name || "Hospital";
+
+                    const address = document.createElement("p");
+                    address.className = "text-xs text-slate-300";
+                    address.textContent = hospital.address || "Address unavailable";
+
+                    const details = document.createElement("p");
+                    details.className = "text-xs text-slate-400";
+
+                    const rating = hospital.rating == null
+                        ? "Rating unavailable"
+                        : `Rating: ${hospital.rating}/5`;
+
+                    const distance = hospital.distance_km == null
+                        ? "Distance unavailable"
+                        : `${Number(hospital.distance_km).toFixed(1)} km away`;
+
+                    details.textContent =
+                        `${hospital.service} Â· ${rating} Â· ${distance}`;
+
+                    const selectButton = document.createElement("button");
+                    selectButton.type = "button";
+                    selectButton.className =
+                        "w-full mt-2 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold disabled:opacity-50";
+                    selectButton.textContent = data.is_provisional
+                        ? "Awaiting manual review"
+                        : "Select Hospital";
+                    selectButton.disabled = Boolean(data.is_provisional);
+
+                    const assignmentMessage = document.createElement("p");
+                    assignmentMessage.className = "text-xs text-slate-300";
+                    assignmentMessage.setAttribute("aria-live", "polite");
+
+                    selectButton.addEventListener("click", () =>
+                        assignHospital(complaintId, hospital.id, selectButton, assignmentMessage)
+                    );
+
+                    card.append(name, address, details, selectButton, assignmentMessage);
+
+                    card.addEventListener("click", () => {
+                        cards.querySelectorAll("article").forEach(item =>
+                            item.classList.remove("ring-2", "ring-sky-400")
+                        );
+                        card.classList.add("ring-2", "ring-sky-400");
+
+                        const marker = markers.get(String(hospital.id));
+                        if (marker) {
+                            map.setView(marker.getLatLng(), 15);
+                            marker.openPopup();
+                        }
+                    });
+
+                    cards.appendChild(card);
+                });
+
+                if (map) {
+                    if (bounds.length) {
+                        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+                    } else {
+                        map.setView([20.5937, 78.9629], 5);
+                        message.textContent +=
+                            " Hospital locations are unavailable, so map markers cannot be displayed.";
+                    }
+
+                    setTimeout(() => map.invalidateSize(), 150);
+                } else {
+                    message.textContent += " Map unavailable; hospital list is still displayed.";
+                }
+
+            } catch (error) {
+                console.error("Hospital matching error:", error);
+                message.textContent =
+                    error.message || "Unable to load matching hospitals. Please try again later.";
+            }
+        }
+        const hospitalAssignmentKeys = new Map();
+
+        async function assignHospital(complaintId, hospitalId, button, message) {
+            if (!complaintId || !hospitalId || !csrfToken) {
+                message.textContent = "Session or complaint information is unavailable. Please refresh and try again.";
+                return;
+            }
+
+            const key = `${complaintId}:${hospitalId}`;
+            if (!hospitalAssignmentKeys.has(key)) {
+                const idempotencyKey = window.crypto?.randomUUID
+                    ? window.crypto.randomUUID()
+                    : `civix-${complaintId}-${hospitalId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                hospitalAssignmentKeys.set(key, idempotencyKey);
+            }
+
+            button.disabled = true;
+            button.textContent = "Assigning...";
+            message.textContent = "Submitting hospital selection...";
+
+            try {
+                const response = await fetch(
+                    `/api/user/healthcare/complaints/${complaintId}/assignment`,
+                    {
+                        method: "POST",
+                        credentials: "include",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "application/json",
+                            "X-CSRF-Token": csrfToken
+                        },
+                        body: JSON.stringify({
+                            hospital_id: Number(hospitalId),
+                            idempotency_key: hospitalAssignmentKeys.get(key)
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || `Hospital assignment failed (${response.status})`);
+                }
+
+                button.textContent = "Hospital selected";
+                message.textContent =
+                    `Hospital assigned successfully. Assignment status: ${data.status || "assigned"}.`;
+
+                document.querySelectorAll("#hospitalCards button").forEach(item => {
+                    if (item !== button) item.disabled = true;
+                });
+            } catch (error) {
+                console.error("Hospital assignment error:", error);
+                button.disabled = false;
+                button.textContent = "Retry Selection";
+                message.textContent = error.message || "Unable to assign this hospital. Please try again.";
+            }
+        }
         function resetSubmissionForm() {
+            predictionPolling = false;
+
+            if (predictionPollTimer) {
+                clearTimeout(predictionPollTimer);
+                predictionPollTimer = null;
+            }
+
+            document.getElementById("healthcarePredictionPanel")
+                .classList.add("hidden");
+
+            document.getElementById("electricityClassificationPanel")
+                .classList.add("hidden");
+
+            document.getElementById("complaintClassificationStatus")
+                .classList.add("hidden");
+
+            document.getElementById("complaintClassificationMessage")
+                .textContent = "";
+
+            document.getElementById("electricityLiveWireWarning")
+                .classList.add("hidden");
+            const providerPanel = document.getElementById("electricityProviderSelection");
+            providerPanel.classList.add("hidden");
+
+            document.getElementById("electricityProviderSelectionMessage").textContent = "";
+            document.getElementById("electricityProviderDetails").classList.add("hidden");
+            document.getElementById("electricityProviderActions").classList.add("hidden");
+            document.getElementById("electricityProviderActionLinks").replaceChildren();
+
+            const providerButton = document.getElementById("electricityProviderSelectButton");
+            providerButton.disabled = false;
+            providerButton.textContent = "Select This Provider";
+            providerButton.onclick = null;
 
             document.getElementById(
                 "complaintForm"
@@ -1335,7 +2668,354 @@ function validateDescription(value) {
                 "/user/login";
         }
     </script>
+
+    <!-- Three.js scene: independent of the existing complaint JavaScript -->
+    <script type="module">
+    (() => {
+        const container = document.getElementById("nivada3DScene");
+        const status = document.getElementById("city3DStatus");
+        if (!container) return;
+
+        const reducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+        let renderer;
+        let animationId;
+        let observer;
+        let scene;
+        let camera;
+        let city;
+
+        try {
+            if (!window.WebGLRenderingContext) {
+                throw new Error("WebGL is unavailable");
+            }
+
+            import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js")
+            .then((THREE) => {
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x081323);
+                scene.fog = new THREE.Fog(0x081323, 17, 42);
+
+                camera = new THREE.PerspectiveCamera(
+                    42,
+                    container.clientWidth / container.clientHeight,
+                    0.1,
+                    100
+                );
+                camera.position.set(10, 9, 13);
+                camera.lookAt(0, 0, 0);
+
+                renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    alpha: true,
+                    powerPreference: "low-power"
+                });
+
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+                renderer.setSize(container.clientWidth, container.clientHeight);
+                renderer.outputColorSpace = THREE.SRGBColorSpace;
+                container.appendChild(renderer.domElement);
+
+                scene.add(new THREE.AmbientLight(0x8bbde8, 1.8));
+
+                const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+                keyLight.position.set(8, 14, 7);
+                scene.add(keyLight);
+
+                const blueLight = new THREE.PointLight(0x0ea5e9, 30, 30);
+                blueLight.position.set(-5, 5, 2);
+                scene.add(blueLight);
+
+                city = new THREE.Group();
+                scene.add(city);
+
+                const ground = new THREE.Mesh(
+                    new THREE.PlaneGeometry(32, 32),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x0c1d30,
+                        roughness: 0.9
+                    })
+                );
+                ground.rotation.x = -Math.PI / 2;
+                ground.position.y = -0.12;
+                city.add(ground);
+
+                const roadMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x142a40,
+                    roughness: 0.8
+                });
+
+                function road(x, z, width, depth) {
+                    const mesh = new THREE.Mesh(
+                        new THREE.BoxGeometry(width, 0.035, depth),
+                        roadMaterial
+                    );
+                    mesh.position.set(x, -0.045, z);
+                    city.add(mesh);
+                }
+
+                road(0, 0, 30, 2.2);
+                road(0, 0, 2.2, 30);
+                road(-7, 0, 1.1, 25);
+                road(7, 0, 1.1, 25);
+                road(0, -7, 25, 1.1);
+                road(0, 7, 25, 1.1);
+
+                const roadGlow = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.65
+                });
+
+                for (let i = -13; i <= 13; i += 2) {
+                    const line = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.055, 0.025, 0.55),
+                        roadGlow
+                    );
+                    line.position.set(i, -0.005, 0);
+                    city.add(line);
+
+                    const line2 = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.55, 0.025, 0.055),
+                        roadGlow
+                    );
+                    line2.position.set(0, -0.005, i);
+                    city.add(line2);
+                }
+
+                const buildingMaterials = [
+                    0x193954, 0x204766, 0x183149,
+                    0x24445c, 0x142a42
+                ];
+
+                let seed = 7896;
+                function random() {
+                    seed = (seed * 16807) % 2147483647;
+                    return (seed - 1) / 2147483646;
+                }
+
+                for (let x = -12; x <= 12; x += 3) {
+                    for (let z = -12; z <= 12; z += 3) {
+                        if (Math.abs(x) < 3 || Math.abs(z) < 3) continue;
+                        if (random() < 0.16) continue;
+
+                        const w = 1.15 + random() * 0.65;
+                        const d = 1.15 + random() * 0.65;
+                        const h = 1.1 + random() * 4.1;
+
+                        const material = new THREE.MeshStandardMaterial({
+                            color: buildingMaterials[
+                                Math.floor(random() * buildingMaterials.length)
+                            ],
+                            roughness: 0.7,
+                            metalness: 0.18,
+                            emissive: 0x061b30,
+                            emissiveIntensity: 0.45
+                        });
+
+                        const building = new THREE.Mesh(
+                            new THREE.BoxGeometry(w, h, d),
+                            material
+                        );
+
+                        building.position.set(x, h / 2, z);
+                        city.add(building);
+
+                        const roof = new THREE.Mesh(
+                            new THREE.BoxGeometry(w * 0.75, 0.045, d * 0.75),
+                            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                        );
+                        roof.position.set(x, h + 0.03, z);
+                        city.add(roof);
+
+                        const floors = Math.min(7, Math.floor(h));
+                        for (let floor = 0; floor < floors; floor++) {
+                            const windowMesh = new THREE.Mesh(
+                                new THREE.BoxGeometry(w + 0.012, 0.045, 0.025),
+                                new THREE.MeshBasicMaterial({
+                                    color: random() > 0.35 ? 0x67e8f9 : 0x24415c
+                                })
+                            );
+                            windowMesh.position.set(
+                                x, 0.4 + floor * 0.55, z + d / 2 + 0.015
+                            );
+                            city.add(windowMesh);
+                        }
+                    }
+                }
+
+                // Small trees on selected city blocks.
+                const treeMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x167c72,
+                    roughness: 1
+                });
+
+                const trunkMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x76543b
+                });
+
+                for (const [x, z] of [[-5,-5],[5,-5],[-5,5],[5,5],[-11,2],[11,-2]]) {
+                    const trunk = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.07, 0.09, 0.65, 6),
+                        trunkMaterial
+                    );
+                    trunk.position.set(x, 0.32, z);
+                    city.add(trunk);
+
+                    const leaves = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.48, 8, 7),
+                        treeMaterial
+                    );
+                    leaves.position.set(x, 0.9, z);
+                    city.add(leaves);
+                }
+
+                // Animated civic infrastructure markers.
+                const markers = [];
+                const markerColors = [0x38bdf8, 0x22d3ee, 0xfbbf24, 0x34d399];
+
+                for (let i = 0; i < 4; i++) {
+                    const group = new THREE.Group();
+                    const color = markerColors[i];
+
+                    const orb = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.16, 16, 12),
+                        new THREE.MeshBasicMaterial({ color })
+                    );
+
+                    const ring = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.28, 0.025, 8, 28),
+                        new THREE.MeshBasicMaterial({
+                            color,
+                            transparent: true,
+                            opacity: 0.8
+                        })
+                    );
+                    ring.rotation.x = Math.PI / 2;
+
+                    group.add(orb, ring);
+                    group.position.set(
+                        [-8, 8, -8, 8][i],
+                        2.3 + (i % 2),
+                        [-8, -8, 8, 8][i]
+                    );
+
+                    city.add(group);
+                    markers.push(group);
+                }
+
+                let dragging = false;
+                let lastX = 0;
+                let lastY = 0;
+                let targetRotationY = 0;
+                let targetRotationX = 0;
+
+                renderer.domElement.addEventListener("pointerdown", (event) => {
+                    dragging = true;
+                    lastX = event.clientX;
+                    lastY = event.clientY;
+                    renderer.domElement.setPointerCapture(event.pointerId);
+                });
+
+                renderer.domElement.addEventListener("pointermove", (event) => {
+                    if (!dragging) return;
+
+                    const dx = event.clientX - lastX;
+                    const dy = event.clientY - lastY;
+                    lastX = event.clientX;
+                    lastY = event.clientY;
+
+                    targetRotationY += dx * 0.004;
+                    targetRotationX = Math.max(
+                        -0.12,
+                        Math.min(0.12, targetRotationX + dy * 0.0015)
+                    );
+                });
+
+                renderer.domElement.addEventListener("pointerup", () => {
+                    dragging = false;
+                });
+
+                renderer.domElement.addEventListener("pointercancel", () => {
+                    dragging = false;
+                });
+
+                const resize = () => {
+                    if (!renderer) return;
+                    const width = container.clientWidth;
+                    const height = container.clientHeight;
+                    camera.aspect = width / height;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(width, height);
+                };
+
+                observer = new ResizeObserver(resize);
+                observer.observe(container);
+
+                let frame = 0;
+                function animate() {
+                    animationId = requestAnimationFrame(animate);
+                    frame++;
+
+                    if (!reducedMotion && !dragging) {
+                        targetRotationY += 0.0008;
+                    }
+
+                    city.rotation.y +=
+                        (targetRotationY - city.rotation.y) * 0.035;
+
+                    city.rotation.x +=
+                        (targetRotationX - city.rotation.x) * 0.035;
+
+                    if (!reducedMotion) {
+                        markers.forEach((marker, index) => {
+                            marker.position.y =
+                                2.5 + Math.sin(frame * 0.025 + index) * 0.22;
+                        });
+                    }
+
+                    renderer.render(scene, camera);
+                }
+
+                resize();
+                animate();
+
+                status.textContent = "3D CITY ONLINE";
+            })
+            .catch((error) => {
+                console.error("Three.js initialization failed:", error);
+                status.textContent = "3D VIEW UNAVAILABLE";
+            });
+
+        } catch (error) {
+            console.error("WebGL initialization failed:", error);
+            status.textContent = "3D VIEW UNAVAILABLE";
+        }
+
+        window.addEventListener("pagehide", () => {
+            if (animationId) cancelAnimationFrame(animationId);
+            if (observer) observer.disconnect();
+            if (renderer) renderer.dispose();
+        });
+    })();
+    </script>
+
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

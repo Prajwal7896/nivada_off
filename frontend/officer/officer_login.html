@@ -269,7 +269,7 @@
                             </h2>
 
                             <p class="text-sm text-nivada-400">
-                                Sign in to your CIVIX Officer Portal
+                                Sign in to your CIVIX Officer or Platform Admin Portal
                             </p>
                         </div>
 
@@ -534,6 +534,10 @@
 
             const emailError = document.getElementById("email-error");
             const passwordError = document.getElementById("password-error");
+
+            const loginError = new URLSearchParams(window.location.search).get("error");
+            if (loginError === "verification") showError("Your officer account is awaiting verification. You can sign in after an administrator approves it.");
+            else if (loginError === "unauthorized") showError("This account does not have officer or platform administrator access.");
 
 
             function clearErrors() {

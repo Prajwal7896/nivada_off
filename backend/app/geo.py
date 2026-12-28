@@ -3,7 +3,7 @@ import json
 import logging
 
 import anyio
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
@@ -177,3 +177,158 @@ def get_villages(taluka_id: int, db: Session = Depends(get_db)):
             .all()
         ],
     )
+
+@router.get("/geography/search")
+def search_registration_geography(q: str, db: Session = Depends(get_db)):
+    """
+    Public, bounded geography search for registration forms.
+    Returns database IDs and the complete known ancestry for each result.
+    """
+    term = (q or "").strip()
+    if len(term) < 2 or len(term) > 100:
+        raise HTTPException(
+            status_code=422,
+            detail="Search text must contain between 2 and 100 characters.",
+        )
+
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
+    results = []
+
+    for item in (
+        db.query(Country)
+        .filter(Country.name.ilike(pattern, escape="\\"))
+        .order_by(Country.name)
+        .limit(10)
+        .all()
+    ):
+        results.append({
+            "id": item.id,
+            "level": "country",
+            "name": item.name,
+            "country_id": item.id,
+            "state_id": None,
+            "district_id": None,
+            "taluka_id": None,
+            "village_id": None,
+            "country_name": item.name,
+            "state_name": None,
+            "district_name": None,
+            "taluka_name": None,
+            "village_name": None,
+            "full_path": item.name,
+        })
+
+    for state, country in (
+        db.query(State, Country)
+        .join(Country, State.country_id == Country.id)
+        .filter(State.name.ilike(pattern, escape="\\"))
+        .order_by(Country.name, State.name)
+        .limit(10)
+        .all()
+    ):
+        results.append({
+            "id": state.id,
+            "level": "state",
+            "name": state.name,
+            "country_id": country.id,
+            "state_id": state.id,
+            "district_id": None,
+            "taluka_id": None,
+            "village_id": None,
+            "country_name": country.name,
+            "state_name": state.name,
+            "district_name": None,
+            "taluka_name": None,
+            "village_name": None,
+            "full_path": f"{state.name}, {country.name}",
+        })
+
+    for district, state, country in (
+        db.query(District, State, Country)
+        .join(State, District.state_id == State.id)
+        .join(Country, State.country_id == Country.id)
+        .filter(District.name.ilike(pattern, escape="\\"))
+        .order_by(Country.name, State.name, District.name)
+        .limit(10)
+        .all()
+    ):
+        results.append({
+            "id": district.id,
+            "level": "district",
+            "name": district.name,
+            "country_id": country.id,
+            "state_id": state.id,
+            "district_id": district.id,
+            "taluka_id": None,
+            "village_id": None,
+            "country_name": country.name,
+            "state_name": state.name,
+            "district_name": district.name,
+            "taluka_name": None,
+            "village_name": None,
+            "full_path": f"{district.name}, {state.name}, {country.name}",
+        })
+
+    for taluka, district, state, country in (
+        db.query(Taluka, District, State, Country)
+        .join(District, Taluka.district_id == District.id)
+        .join(State, District.state_id == State.id)
+        .join(Country, State.country_id == Country.id)
+        .filter(Taluka.name.ilike(pattern, escape="\\"))
+        .order_by(Country.name, State.name, District.name, Taluka.name)
+        .limit(10)
+        .all()
+    ):
+        results.append({
+            "id": taluka.id,
+            "level": "taluka",
+            "name": taluka.name,
+            "country_id": country.id,
+            "state_id": state.id,
+            "district_id": district.id,
+            "taluka_id": taluka.id,
+            "village_id": None,
+            "country_name": country.name,
+            "state_name": state.name,
+            "district_name": district.name,
+            "taluka_name": taluka.name,
+            "village_name": None,
+            "full_path": f"{taluka.name}, {district.name}, {state.name}, {country.name}",
+        })
+
+    for village, taluka, district, state, country in (
+        db.query(Village, Taluka, District, State, Country)
+        .join(Taluka, Village.taluka_id == Taluka.id)
+        .join(District, Taluka.district_id == District.id)
+        .join(State, District.state_id == State.id)
+        .join(Country, State.country_id == Country.id)
+        .filter(Village.name.ilike(pattern, escape="\\"))
+        .order_by(
+            Country.name, State.name, District.name, Taluka.name, Village.name
+        )
+        .limit(10)
+        .all()
+    ):
+        results.append({
+            "id": village.id,
+            "level": "village",
+            "name": village.name,
+            "country_id": country.id,
+            "state_id": state.id,
+            "district_id": district.id,
+            "taluka_id": taluka.id,
+            "village_id": village.id,
+            "country_name": country.name,
+            "state_name": state.name,
+            "district_name": district.name,
+            "taluka_name": taluka.name,
+            "village_name": village.name,
+            "full_path": (
+                f"{village.name}, {taluka.name}, {district.name}, "
+                f"{state.name}, {country.name}"
+            ),
+        })
+
+    results.sort(key=lambda item: (item["full_path"].casefold(), item["level"]))
+    return {"results": results[:50]}

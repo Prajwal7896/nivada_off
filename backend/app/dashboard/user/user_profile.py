@@ -6,7 +6,9 @@ import os
 
 from backend.app.db.db import get_db
 from backend.app.security.rate_limit import limiter
-from backend.app.db.model import User
+from backend.app.db.model import (
+    User, Village, Taluka, District, State
+)
 
 router = APIRouter()
 
@@ -20,6 +22,7 @@ FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 class ProfileUpdate(BaseModel):
     username: str = Field(min_length=2, max_length=50)
     phone: str = Field(pattern=r"^\d{10}$")
+    village_id: int | None = None
 
     @field_validator("username", "phone", mode="before")
     @classmethod
@@ -44,6 +47,43 @@ def user_profile_page(request: Request):
             "user_profile.html"
         )
     )
+
+
+def _profile_payload(db: Session, user: User):
+    location = None
+
+    if user.village_id is not None:
+        location = (
+            db.query(
+                Village.id,
+                Village.taluka_id,
+                Taluka.district_id,
+                District.state_id,
+                State.country_id
+            )
+            .join(Taluka, Village.taluka_id == Taluka.id)
+            .join(District, Taluka.district_id == District.id)
+            .join(State, District.state_id == State.id)
+            .filter(Village.id == user.village_id)
+            .first()
+        )
+
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "phone": user.phone,
+        "role": user.role,
+        "village_id": user.village_id,
+        "country_id": location.country_id if location else None,
+        "state_id": location.state_id if location else None,
+        "district_id": location.district_id if location else None,
+        "taluka_id": location.taluka_id if location else None,
+        "created_at": (
+            user.created_at.isoformat()
+            if user.created_at else None
+        )
+    }
 
 
 @router.get("/api/user/profile")
@@ -72,18 +112,7 @@ def get_user_profile(
             detail="User session is invalid"
         )
 
-    return {
-        "id": user.id,
-        "username": user.username,
-        "email": user.email,
-        "phone": user.phone,
-        "role": user.role,
-        "created_at": (
-            user.created_at.isoformat()
-            if user.created_at
-            else None
-        )
-    }
+    return _profile_payload(db, user)
 
 
 @router.put("/api/user/profile")
@@ -131,23 +160,25 @@ def update_user_profile(
     user.username = username
     user.phone = phone
 
+    if "village_id" in data.model_fields_set:
+        if data.village_id is not None:
+            village = db.query(Village).filter(
+                Village.id == data.village_id
+            ).first()
+            if not village:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Selected village does not exist"
+                )
+
+        user.village_id = data.village_id
+
     db.commit()
     db.refresh(user)
 
     request.session["user_name"] = user.username
 
-    return {
-        "id": user.id,
-        "username": user.username,
-        "email": user.email,
-        "phone": user.phone,
-        "role": user.role,
-        "created_at": (
-            user.created_at.isoformat()
-            if user.created_at
-            else None
-        )
-    }
+    return _profile_payload(db, user)
 
 
 @router.post("/api/user/logout")

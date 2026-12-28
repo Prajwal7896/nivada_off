@@ -1,4 +1,4 @@
-
+﻿
 from fastapi import APIRouter, Form, Depends, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
@@ -49,6 +49,12 @@ def user_register_submit(
         or password != confirm_password
     )
 
+    print("\n========== REGISTRATION VALIDATION ==========")
+    print("Name length valid:", 2 <= len(fullname) <= 80)
+    print("Email format valid:", bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)))
+    print("Phone has 10 digits:", bool(re.fullmatch(r"\d{10}", phone)))
+    print("Password length valid:", 8 <= len(password) <= 128)
+    print("Passwords match:", password == confirm_password)
     if invalid:
         return FileResponse(
             os.path.join(FRONTEND_DIR, "user_register.html")
@@ -57,6 +63,8 @@ def user_register_submit(
     existing_user = db.query(User).filter(
         User.email == email
     ).first()
+
+    print("Registration email already exists:", existing_user is not None)
 
     if existing_user:
         return FileResponse(
@@ -84,3 +92,7 @@ def user_register_submit(
         url="/user/login",
         status_code=303
     )
+
+
+
+
