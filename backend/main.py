@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
@@ -21,6 +21,11 @@ from backend.app.db import model
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from backend.app.security.rate_limit import limiter
+from backend.app.security.policy import (
+    permissions_policy,
+    session_cookie_https_only,
+    validate_production_session_cookie_override,
+)
 
 from backend.app.security.csrf import (
     router as csrf_router,
@@ -32,12 +37,6 @@ from backend.app.complaint.complaints import router as complaints_router
 
 from contextlib import asynccontextmanager
 
-from backend.app.db.redis_client import (
-    connect_redis,
-    check_redis,
-    close_redis,
-)
-
 from backend.app.dashboard.user.user_profile import router as user_profile_router
 from backend.app.dashboard.user.complaint_submission import router as complaint_submission_router
 from backend.app.dashboard.user.user_complaints import router as user_complaints_router
@@ -45,6 +44,11 @@ from backend.app.dashboard.user.map import router as map_router
 from backend.app.dashboard.user.insights import router as insights_router
 
 from backend.app.dashboard.officer.officer_dashboard import router as officer_dashboard_router
+from backend.app.healthcare.api import router as healthcare_router
+from backend.app.healthcare.ambulance_api import router as ambulance_router
+from backend.app.admin.review import router as admin_review_router
+from backend.app.waste.routes import router as waste_router
+from backend.app.assistant.api import router as assistant_router
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -54,36 +58,23 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    # Initialize database schema and PostGIS.
-    Base.metadata.create_all(bind=engine)
+    # Keep legacy schema bootstrap for local development only. Production
+    # schema changes are applied explicitly through Alembic before startup.
+    app_env = os.getenv("APP_ENV", "development").strip().lower()
+    validate_production_session_cookie_override(app_env=app_env)
+    if app_env in {"development", "test"}:
+        Base.metadata.create_all(bind=engine)
 
-    with engine.begin() as conn:
-        conn.execute(
-            text("CREATE EXTENSION IF NOT EXISTS postgis")
-        )
-
-        conn.execute(
-            text(
-                "ALTER TABLE villages "
-                "ADD COLUMN IF NOT EXISTS geometry geometry(Geometry, 4326)"
-            )
-        )
-
-    # Connect Redis.
-    try:
-        redis_connected = await connect_redis()
-
-        if (
-            os.getenv("APP_ENV", "development").lower() == "production"
-            and not redis_connected
-        ):
-            raise RuntimeError(
-                "Redis connection is required in production"
+        with engine.begin() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+            conn.execute(
+                text(
+                    "ALTER TABLE villages "
+                    "ADD COLUMN IF NOT EXISTS geometry geometry(Geometry, 4326)"
+                )
             )
 
-        yield
-    finally:
-        await close_redis()
+    yield
 
 
 app = FastAPI(
@@ -127,11 +118,9 @@ async def security_headers(request, call_next):
         "strict-origin-when-cross-origin"
     )
 
-    response.headers["Permissions-Policy"] = (
-        "camera=(), microphone=(), geolocation=(self)"
-    )
+    response.headers["Permissions-Policy"] = permissions_policy()
 
-    if os.getenv("APP_ENV") == "production":
+    if os.getenv("APP_ENV", "development").strip().lower() == "production":
 
         response.headers["Strict-Transport-Security"] = (
             "max-age=31536000; includeSubDomains"
@@ -154,7 +143,9 @@ async def csrf_protection(request, call_next):
         "/user/login",
         "/officer/login",
         "/user/register",
-        "/officer/register"
+        "/officer/register",
+        "/waste/driver/login",
+        "/waste/driver/register"
     }
 
     if request.method not in safe_methods:
@@ -163,9 +154,10 @@ async def csrf_protection(request, call_next):
 
             user_id = request.session.get("user_id")
             officer_id = request.session.get("admin_id")
+            driver_id = request.session.get("driver_id")
 
-            # Protect authenticated user and officer operations.
-            if user_id or officer_id:
+            # Protect authenticated user, officer, and driver operations.
+            if user_id or officer_id or driver_id:
 
                 try:
                     validate_csrf_token(request)
@@ -205,9 +197,7 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=SESSION_SECRET_KEY,
     same_site="lax",
-    https_only=(
-        os.getenv("SESSION_HTTPS_ONLY", "false").lower() == "true"
-    )
+    https_only=validate_production_session_cookie_override()
 )
 
 
@@ -241,6 +231,11 @@ app.include_router(officer_dashboard_router)
 
 app.include_router(map_router)
 app.include_router(insights_router)
+app.include_router(healthcare_router)
+app.include_router(ambulance_router)
+app.include_router(admin_review_router)
+app.include_router(waste_router)
+app.include_router(assistant_router)
 
 
 # Health check
@@ -248,16 +243,6 @@ app.include_router(insights_router)
 def health():
     return {
         "status": "ok"
-    }
-
-
-@app.get("/health/redis")
-async def redis_health():
-
-    connected = await check_redis()
-
-    return {
-        "redis": "connected" if connected else "disconnected"
     }
 
 
@@ -270,4 +255,5 @@ if __name__ == "__main__":
         host="127.0.0.1",
         port=8000
     )
+
 

@@ -272,6 +272,7 @@ async def create_complaint(
     background_tasks: BackgroundTasks,
     description: str = Form(...),
     address: str = Form(...),
+    waste_location_type: str | None = Form(None),
     latitude: float | None = Form(None),
     longitude: float | None = Form(None),
     country_id: int | None = Form(None),
@@ -303,6 +304,17 @@ async def create_complaint(
 
     description = description.strip()
     address = address.strip()
+    waste_location_type = (
+        waste_location_type.strip()
+        if isinstance(waste_location_type, str) and waste_location_type.strip()
+        else None
+    )
+
+    if waste_location_type not in (None, "Household", "Public Place"):
+        raise HTTPException(
+            status_code=400,
+            detail="Waste location type must be Household or Public Place"
+        )
 
     if len(description) < 10 or len(description) > 2000:
         raise HTTPException(
@@ -363,6 +375,45 @@ async def create_complaint(
         district_id = location["district_id"]
         taluka_id = location["taluka_id"]
         village_id = location["village_id"]
+
+    # When GPS is unavailable, use the authenticated citizen's
+    # registered village as the authoritative complaint location.
+    if latitude is None and longitude is None and user.village_id is not None:
+        from backend.app.db.model import Village, Taluka, District, State
+
+        village = db.query(Village).filter(
+            Village.id == user.village_id
+        ).first()
+
+        if not village:
+            raise HTTPException(
+                status_code=400,
+                detail="Your registered village could not be found. Update your profile."
+            )
+
+        village_id = village.id
+        taluka_id = village.taluka_id
+
+        taluka = db.query(Taluka).filter(
+            Taluka.id == taluka_id
+        ).first() if taluka_id is not None else None
+
+        if taluka:
+            district_id = taluka.district_id
+
+            district = db.query(District).filter(
+                District.id == district_id
+            ).first() if district_id is not None else None
+
+            if district:
+                state_id = district.state_id
+
+                state = db.query(State).filter(
+                    State.id == state_id
+                ).first() if state_id is not None else None
+
+                if state:
+                    country_id = state.country_id
 
     image_path = None
 
@@ -446,6 +497,7 @@ async def create_complaint(
         district_id=district_id,
         taluka_id=taluka_id,
         village_id=village_id,
+        waste_location_type=waste_location_type,
         image_path=image_path,
         status="pending",
         priority="medium",

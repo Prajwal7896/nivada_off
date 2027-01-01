@@ -19,6 +19,7 @@
         @keyframes pulse-glow{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(1.1)}}
         .live-dot{animation:pulse-glow 2s infinite ease-in-out}
     </style>
+<link rel="stylesheet" href="/static/user/civix-assistant.css">
 </head>
 <body class="bg-navy-950 min-h-screen flex flex-col">
 <header class="sticky top-0 z-50 glass border-b border-white/10 px-4 sm:px-6 py-3 flex items-center justify-between">
@@ -63,11 +64,26 @@
             <span id="last-updated" class="text-[10px] text-slate-400">Last updated: --</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-            <select id="filter-country" class="glass-input rounded-xl px-3 py-2"><option value="">All Countries</option></select>
-            <select id="filter-state" class="glass-input rounded-xl px-3 py-2"><option value="">All States</option></select>
-            <select id="filter-district" class="glass-input rounded-xl px-3 py-2"><option value="">All Districts</option></select>
-            <select id="filter-taluka" class="glass-input rounded-xl px-3 py-2"><option value="">All Talukas</option></select>
-            <select id="filter-village" class="glass-input rounded-xl px-3 py-2"><option value="">All Villages</option></select>
+            <div class="relative col-span-2 sm:col-span-2 lg:col-span-3" id="insights-location-search">
+                <div class="flex items-center gap-2">
+                    <input id="insights-location-search-input" type="search" autocomplete="off"
+                        placeholder="Search country, state, district, taluka or village..."
+                        aria-label="Search location"
+                        aria-controls="insights-location-search-results"
+                        class="glass-input rounded-xl px-3 py-2 w-full text-xs">
+                    <button id="insights-location-search-clear" type="button"
+                        class="glass-input rounded-xl px-3 py-2 text-xs whitespace-nowrap"
+                        aria-label="Clear selected location">Clear</button>
+                </div>
+                <div id="insights-location-search-results"
+                    class="hidden absolute left-0 right-0 top-full mt-1 z-[1000] max-h-72 overflow-y-auto rounded-xl border border-white/10 bg-slate-950 shadow-2xl"
+                    role="listbox"></div>
+            </div>
+            <input type="hidden" id="filter-country" value="">
+            <input type="hidden" id="filter-state" value="">
+            <input type="hidden" id="filter-district" value="">
+            <input type="hidden" id="filter-taluka" value="">
+            <input type="hidden" id="filter-village" value="">
             <select id="filter-days" class="glass-input rounded-xl px-3 py-2">
                 <option value="7">Last 7 Days</option><option value="30" selected>Last 30 Days</option><option value="90">Last 90 Days</option><option value="365">Last 365 Days</option><option value="0">All Time</option>
             </select>
@@ -133,11 +149,11 @@
     <!-- MATRICES -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="glass p-5 rounded-2xl space-y-4">
-            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category × Status</h3><p class="text-xs text-slate-400">Workflow distribution by category</p></div>
+            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category Ã— Status</h3><p class="text-xs text-slate-400">Workflow distribution by category</p></div>
             <div class="h-64 relative"><canvas id="catStatusStackedChart"></canvas></div>
         </div>
         <div class="glass p-5 rounded-2xl space-y-4">
-            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category × Priority</h3><p class="text-xs text-slate-400">Priority distribution by category</p></div>
+            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category Ã— Priority</h3><p class="text-xs text-slate-400">Priority distribution by category</p></div>
             <div class="h-64 relative"><canvas id="catPriorityStackedChart"></canvas></div>
         </div>
     </div>
@@ -224,18 +240,40 @@
         <ul id="intelligence-summary-list" class="space-y-1.5 text-xs text-slate-300 list-disc list-inside"></ul>
     </div>
 </main>
+<script src="/static/user/location-search.js"></script>
 <script>
-let charts={},API_BASE="",currentData=null;
+let charts={},API_BASE="",currentData=null,selectedGeography=null,locationSearch=null;
 window.addEventListener("DOMContentLoaded",async()=>{
-    try{await loadFilterOptions();await loadCountries();setupFilterEvents();await loadInsights();}
-    catch(e){console.error(e);showError("Unable to load NIVADA analytics.");}
+    try{
+        await loadFilterOptions();
+        locationSearch=LocationSearch.init({
+            inputId:"insights-location-search-input",
+            resultsId:"insights-location-search-results",
+            clearButtonId:"insights-location-search-clear",
+            onSelect:async(item)=>{setSelectedGeography(item);await loadInsights();},
+            onClear:async()=>{setSelectedGeography(null);await loadInsights();}
+        });
+        setupFilterEvents();
+        await loadInsights();
+    }catch(e){console.error(e);showError("Unable to load NIVADA analytics.");}
 });
+function setSelectedGeography(item){
+    const levels=["country","state","district","taluka","village"];
+    levels.forEach(level=>{
+        const field=document.getElementById(`filter-${level}`);
+        if(field)field.value="";
+    });
+    selectedGeography=null;
+    if(!item||!levels.includes(item.level))return;
+    const selectedId=item[`${item.level}_id`]??item.id;
+    const field=document.getElementById(`filter-${item.level}`);
+    if(field&&selectedId!==null&&selectedId!==undefined){
+        field.value=String(selectedId);
+        selectedGeography=item;
+    }
+}
 function setupFilterEvents(){
-    document.getElementById("filter-country").addEventListener("change",async()=>{await loadStates();resetSelect("filter-district","All Districts");resetSelect("filter-taluka","All Talukas");resetSelect("filter-village","All Villages");await loadInsights();});
-    document.getElementById("filter-state").addEventListener("change",async()=>{await loadDistricts();resetSelect("filter-taluka","All Talukas");resetSelect("filter-village","All Villages");await loadInsights();});
-    document.getElementById("filter-district").addEventListener("change",async()=>{await loadTalukas();resetSelect("filter-village","All Villages");await loadInsights();});
-    document.getElementById("filter-taluka").addEventListener("change",async()=>{await loadVillages();await loadInsights();});
-    ["filter-village","filter-days","filter-category","filter-department","filter-status","filter-priority"].forEach(id=>{
+    ["filter-days","filter-category","filter-department","filter-status","filter-priority"].forEach(id=>{
         document.getElementById(id).addEventListener("change",loadInsights);
     });
 }
@@ -316,24 +354,32 @@ function updateKPIs(data){
     setText("kpi-sla",s.sla_compliance===null?"N/A":`${s.sla_compliance}%`);
 }
 function updateBreadcrumb(data){
-    const loc=data.location||{},selected=[];
-    [["filter-country","Country"],["filter-state","State"],["filter-district","District"],["filter-taluka","Taluka"],["filter-village","Village"]].forEach(([id])=>{
-        const sel=document.getElementById(id);
-        if(sel&&sel.value&&sel.selectedIndex>=0){
-            const txt=sel.options[sel.selectedIndex].text;
-            if(txt&&!txt.startsWith("All "))selected.push(txt);
-        }
-    });
-    if(!selected.length&&loc.name)selected.push(loc.name);
-    document.getElementById("breadcrumb-display").textContent=selected.length?selected.join(" / "):"India / All Areas";
+    const loc=data.location||{};
+    document.getElementById("breadcrumb-display").textContent=
+        selectedGeography?.full_path || loc.name || "India / All Areas";
 }
 function updateFilterChips(){
     const container=document.getElementById("filter-chips");
     container.innerHTML=`<span class="text-slate-400">Active Filters:</span>`;
-    ["filter-country","filter-state","filter-district","filter-taluka","filter-village","filter-days","filter-category","filter-department","filter-status","filter-priority"].forEach(id=>{
+
+    if(selectedGeography){
+        const chip=document.createElement("span");
+        chip.className="px-2 py-0.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 flex items-center gap-1.5";
+        const label=document.createElement("span");
+        label.textContent=selectedGeography.full_path || selectedGeography.name;
+        const clear=document.createElement("button");
+        clear.type="button";
+        clear.textContent="Ã—";
+        clear.setAttribute("aria-label","Clear location filter");
+        clear.onclick=()=>clearFilter("filter-location");
+        chip.append(label,clear);
+        container.appendChild(chip);
+    }
+
+    ["filter-days","filter-category","filter-department","filter-status","filter-priority"].forEach(id=>{
         const sel=document.getElementById(id);
         if(!sel||!sel.value)return;
-        const txt=sel.options[sel.selectedIndex].text;
+        const txt=sel.options[sel.selectedIndex]?.text || sel.value;
         const chip=document.createElement("span");
         chip.className="px-2 py-0.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 flex items-center gap-1.5";
         chip.innerHTML=`${escapeHtml(txt)} <i class="fa-solid fa-xmark cursor-pointer" onclick="clearFilter('${id}')"></i>`;
@@ -341,6 +387,12 @@ function updateFilterChips(){
     });
 }
 async function clearFilter(id){
+    if(id==="filter-location"){
+        if(locationSearch){locationSearch.clear();return;}
+        setSelectedGeography(null);
+        await loadInsights();
+        return;
+    }
     document.getElementById(id).value="";
     if(id==="filter-country"){resetSelect("filter-state","All States");resetSelect("filter-district","All Districts");resetSelect("filter-taluka","All Talukas");resetSelect("filter-village","All Villages");}
     if(id==="filter-state"){resetSelect("filter-district","All Districts");resetSelect("filter-taluka","All Talukas");resetSelect("filter-village","All Villages");}
@@ -482,5 +534,6 @@ function generateColors(count){
 }
 function escapeHtml(v){const div=document.createElement("div");div.textContent=v??"";return div.innerHTML;}
 </script>
+<script src="/static/user/civix-assistant.js" defer></script>
 </body>
 </html>

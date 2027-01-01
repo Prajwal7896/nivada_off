@@ -24,3 +24,10 @@ backend/model/model_2/config.py
 mlflow_log.py
 register_model.py
 promote_model.py
+# Encrypted production worker credential
+worker_database.cred
+
+# Worker database credentials
+worker_database.cred*
+
+worker_database.cred*

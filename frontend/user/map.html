@@ -37,6 +37,7 @@
         .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #090d16; color: #f1f5f9; }
         .leaflet-popup-content { margin: 10px; }
     </style>
+<link rel="stylesheet" href="/static/user/civix-assistant.css">
 </head>
 <body class="bg-navy-950 min-h-screen flex flex-col">
 <header class="sticky top-0 z-50 glass border-b border-white/10 px-4 py-3 flex items-center justify-between">
@@ -75,11 +76,26 @@
         <span class="text-cyan-400 font-bold flex items-center gap-1.5 pr-2 border-r border-white/10">
             <i class="fa-solid fa-earth-asia"></i> SCOPE
         </span>
-        <select id="filter-country" class="glass-input rounded-lg px-2.5 py-1"><option value="">All Countries</option></select>
-        <select id="filter-state" class="glass-input rounded-lg px-2.5 py-1"><option value="">All States</option></select>
-        <select id="filter-district" class="glass-input rounded-lg px-2.5 py-1"><option value="">All Districts</option></select>
-        <select id="filter-taluka" class="glass-input rounded-lg px-2.5 py-1"><option value="">All Talukas</option></select>
-        <select id="filter-village" class="glass-input rounded-lg px-2.5 py-1 font-semibold text-cyan-300"><option value="">All Villages</option></select>
+        <div class="relative flex-1 min-w-[240px] max-w-xl" id="map-location-search">
+            <div class="flex items-center gap-2">
+                <input id="location-search" type="search" autocomplete="off"
+                    placeholder="Search country, state, district, taluka or village..."
+                    aria-label="Search location"
+                    aria-controls="location-search-results"
+                    class="glass-input rounded-lg px-3 py-2 w-full text-xs">
+                <button id="location-search-clear" type="button"
+                    class="glass-input rounded-lg px-3 py-2 text-xs whitespace-nowrap"
+                    aria-label="Clear selected location">Clear</button>
+            </div>
+            <div id="location-search-results"
+                class="hidden absolute left-0 right-0 top-full mt-1 z-[1000] max-h-72 overflow-y-auto rounded-xl border border-white/10 bg-slate-950 shadow-2xl"
+                role="listbox"></div>
+        </div>
+        <input type="hidden" id="filter-country" value="">
+        <input type="hidden" id="filter-state" value="">
+        <input type="hidden" id="filter-district" value="">
+        <input type="hidden" id="filter-taluka" value="">
+        <input type="hidden" id="filter-village" value="">
         <select id="filter-category" class="glass-input rounded-lg px-2.5 py-1 font-semibold text-cyan-300"><option value="">All Categories</option></select>
         <select id="filter-status" class="glass-input rounded-lg px-2.5 py-1"><option value="">All Statuses</option></select>
         <select id="filter-priority" class="glass-input rounded-lg px-2.5 py-1"><option value="">All Priorities</option></select>
@@ -130,17 +146,51 @@
         </div>
     </div>
 </main>
+<script src="/static/user/location-search.js"></script>
 <script>
+let selectedGeography = null;
+let locationSearch = null;
 let map = null, clusterGroup = null, heatLayer = null, boundLayer = null, visMode = "markers", requestVersion = 0, navigationRequestVersion = 0;
 const app = { village: "", complaints: [], boundaries: null };
 document.addEventListener("DOMContentLoaded", initializeApp);
 async function initializeApp() {
     initializeMap();
     await loadProfileSafe();
-    await loadCountries();
+    locationSearch = LocationSearch.init({
+        inputId: "location-search",
+        resultsId: "location-search-results",
+        clearButtonId: "location-search-clear",
+        onSelect: async (item) => {
+            setSelectedGeography(item);
+            await loadMapData();
+            await navigateToSelection();
+        },
+        onClear: async () => {
+            setSelectedGeography(null);
+            await loadMapData();
+            await navigateToSelection();
+        }
+    });
     await loadFilterOptions();
     await loadMapData();
     setTimeout(() => { if (map) map.invalidateSize(); }, 300);
+}
+function setSelectedGeography(item) {
+    const levels = ["country", "state", "district", "taluka", "village"];
+    levels.forEach(level => {
+        const field = document.getElementById(`filter-${level}`);
+        if (field) field.value = "";
+    });
+
+    selectedGeography = null;
+    if (!item || !levels.includes(item.level)) return;
+
+    const selectedId = item[`${item.level}_id`] ?? item.id;
+    const field = document.getElementById(`filter-${item.level}`);
+    if (field && selectedId !== null && selectedId !== undefined) {
+        field.value = String(selectedId);
+        selectedGeography = item;
+    }
 }
 function initializeMap() {
     map = L.map("map", { zoomControl: false, attributionControl: false }).setView([20.5937, 78.9629], 5);
@@ -726,8 +776,9 @@ function updateTopIssues(data) {
 }
 function updateLocationInfo(data) {
     const location = data?.location || data?.selected_location || {};
-    const village = getSelectedText("filter-village"), taluka = getSelectedText("filter-taluka"), district = getSelectedText("filter-district"), state = getSelectedText("filter-state"), country = getSelectedText("filter-country");
-    let name = location.village || village || location.taluka || taluka || location.district || district || location.state || state || location.country || country || "All Locations";
+    const name = selectedGeography?.name ||
+        location.village || location.taluka || location.district ||
+        location.state || location.country || "All Locations";
     document.getElementById("panel-village").innerText = name;
     document.getElementById("panel-scope").innerText = getScopeLabel();
     app.village = name;
@@ -738,12 +789,8 @@ function getSelectedText(id) {
     return (select.selectedOptions[0].textContent || "").trim();
 }
 function getScopeLabel() {
-    if (document.getElementById("filter-village")?.value) return "Selected Village";
-    if (document.getElementById("filter-taluka")?.value) return "Selected Taluka";
-    if (document.getElementById("filter-district")?.value) return "Selected District";
-    if (document.getElementById("filter-state")?.value) return "Selected State";
-    if (document.getElementById("filter-country")?.value) return "Selected Country";
-    return "All Locations";
+    if (!selectedGeography) return "All Locations";
+    return `Selected ${selectedGeography.level.charAt(0).toUpperCase()}${selectedGeography.level.slice(1)}`;
 }
 function toNumber(value) {
     const number = Number(value);
@@ -753,5 +800,6 @@ function escapeHtml(value) {
     return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 </script>
+<script src="/static/user/civix-assistant.js" defer></script>
 </body>
 </html>

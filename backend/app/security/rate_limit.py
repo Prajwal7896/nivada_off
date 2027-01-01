@@ -1,20 +1,22 @@
-import os
-import ipaddress
+"""HTTP rate limiting using an in-process SlowAPI storage backend.
 
+NOTE: Counters are stored in-memory per process (`memory://`). This preserves
+rate limiting without any external broker for single-process deployments,
+development, and tests. In multi-worker or multi-instance production
+deployments, enforce shared limits at the reverse proxy/API gateway layer.
+"""
+
+import ipaddress
+import os
+
+from dotenv import load_dotenv
 from fastapi import Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from dotenv import load_dotenv
 
 load_dotenv()
 
-REDIS_URL = os.getenv("REDIS_URL")
-APP_ENV = os.getenv("APP_ENV", "development").lower()
-
-if APP_ENV == "production" and not REDIS_URL:
-    raise RuntimeError(
-        "REDIS_URL is required for production rate limiting"
-    )
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 
 
 def get_client_ip(request: Request) -> str:
@@ -32,6 +34,6 @@ def get_client_ip(request: Request) -> str:
 
 limiter = Limiter(
     key_func=get_client_ip,
-    storage_uri=REDIS_URL or "memory://",
-    default_limits=[]
+    storage_uri="memory://",
+    default_limits=[],
 )

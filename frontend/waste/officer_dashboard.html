@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waste Officer Dashboard | CIVIX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e5e7eb;font-family:Arial,sans-serif}
+header{padding:22px 5%;background:#111c2e;border-bottom:1px solid #26364d;display:flex;justify-content:space-between;align-items:center;gap:15px}
+h1{font-size:23px;margin:0}
+.sub{color:#94a3b8;margin:6px 0 0;font-size:13px}
+button{border:0;border-radius:8px;padding:10px 15px;cursor:pointer;font-weight:700}
+.logout{background:#334155;color:white}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.back{display:inline-block;padding:10px 14px;border-radius:8px;background:#1e3a5f;color:#dbeafe;text-decoration:none;font-size:13px;font-weight:700}
+.jurisdiction{margin-top:15px;padding:13px;border:1px solid #0f766e;border-radius:9px;background:#0b2528}
+.jurisdiction-title{font-size:13px;font-weight:700;margin-bottom:7px;color:#99f6e4}
+
+main{max-width:1100px;margin:30px auto;padding:0 20px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.count{color:#94a3b8;font-size:14px}
+.refresh{background:#0e7490;color:white}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px}
+.card{background:#111c2e;border:1px solid #26364d;border-radius:13px;padding:20px}
+.card h2{font-size:18px;margin:0 0 12px}
+.detail{font-size:14px;color:#cbd5e1;margin:8px 0;overflow-wrap:anywhere}
+.muted{color:#94a3b8}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#78350f;color:#fde68a;font-size:12px;margin-bottom:12px}
+textarea{width:100%;min-height:75px;margin-top:12px;padding:10px;border-radius:8px;border:1px solid #34445c;background:#0b1525;color:white;resize:vertical}
+.actions{display:flex;gap:10px;margin-top:12px}
+.approve{background:#047857;color:white;flex:1}
+.reject{background:#991b1b;color:white;flex:1}
+.document{display:inline-block;margin-top:8px;color:#5eead4;text-decoration:none;font-size:14px}
+#message{padding:12px;border-radius:8px;margin-bottom:18px;display:none;overflow-wrap:anywhere}
+.error{display:block!important;background:#7f1d1d;color:#fee2e2}
+.success{display:block!important;background:#064e3b;color:#d1fae5}
+.empty{padding:35px;text-align:center;color:#94a3b8;background:#111c2e;border:1px dashed #34445c;border-radius:12px}
+@media(max-width:600px){header{align-items:flex-start;flex-direction:column}.actions button{padding:10px 8px}}
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>Waste Management — Officer Dashboard</h1>
+<p class="sub">Review and manage driver applications</p>
+</div>
+<div class="header-actions">
+<a class="back" href="/officer/dashboard">Back to Officer Dashboard</a>
+<button class="logout" onclick="logout()">Logout</button>
+</div>
+</header>
+
+<main>
+<div class="toolbar">
+<div>
+<h2 style="margin:0 0 5px">Driver Applications</h2>
+<div class="count" id="count">Loading applications...</div>
+</div>
+<button class="refresh" onclick="loadApplications()">Refresh</button>
+</div>
+
+<div id="message" role="status" aria-live="polite"></div>
+<div id="applications" class="grid"></div>
+</main>
+
+<script>
+let csrfToken = "";
+
+function showMessage(text,type) {
+    const el = document.getElementById("message");
+    el.textContent = text;
+    el.className = type;
+}
+
+async function initializeCsrf() {
+    const response = await fetch("/api/csrf-token",{credentials:"same-origin"});
+    if(!response.ok) throw new Error("Unable to initialize secure session.");
+    const data = await response.json();
+    csrfToken = data.csrf_token;
+}
+
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[ch]));
+}
+
+async function loadApplications() {
+    const container = document.getElementById("applications");
+    container.innerHTML = '<div class="empty">Loading applications...</div>';
+
+    try {
+        const response = await fetch("/api/waste/officer/drivers",{credentials:"same-origin"});
+        const data = await response.json();
+        if(!response.ok) throw new Error(data.detail || "Unable to load applications.");
+
+        const drivers = data.drivers || [];
+        document.getElementById("count").textContent =
+            drivers.length + " application(s) awaiting review or reconsideration";
+
+        if(!drivers.length) {
+            container.innerHTML = '<div class="empty">No driver applications awaiting review.</div>';
+            return;
+        }
+
+        container.innerHTML = drivers.map(driver => `
+            <article class="card">
+                <span class="status">${escapeHtml(driver.verification_status)}</span>
+                <h2>${escapeHtml(driver.name)}</h2>
+                <div class="detail"><strong>Email:</strong> ${escapeHtml(driver.email)}</div>
+                <div class="detail"><strong>Phone:</strong> ${escapeHtml(driver.phone)}</div>
+                <div class="detail"><strong>Licence number:</strong> ${escapeHtml(driver.license_number || "Not provided")}</div>
+                <div class="detail"><strong>Applied:</strong> ${escapeHtml(driver.created_at ? new Date(driver.created_at).toLocaleString() : "Unknown")}</div>
+                ${driver.has_license_document ? `<a class="document" href="/api/waste/officer/drivers/${Number(driver.id)}/license-document" target="_blank" rel="noopener">View licence document</a>` : '<div class="detail muted">No licence document uploaded</div>'}
+                <section class="jurisdiction" aria-label="Registration operating jurisdiction">
+                    <div class="jurisdiction-title">Operating Jurisdiction selected at registration</div>
+                    <div class="detail"><strong>${escapeHtml(driver.jurisdiction_full_path || "Missing or invalid jurisdiction")}</strong></div>
+                    <div class="detail muted">Level: ${escapeHtml(driver.jurisdiction_level || "Not assigned")}</div>
+                </section>
+                <textarea id="remarks-${Number(driver.id)}" maxlength="2000" placeholder="Optional review remarks"></textarea>
+                <div class="actions">
+                    <button class="approve" onclick="decide(${Number(driver.id)},'approve')">Approve</button>
+                    <button class="reject" onclick="decide(${Number(driver.id)},'reject')">Reject</button>
+                </div>
+            </article>
+        `).join("");
+
+    } catch(error) {
+        container.innerHTML = "";
+        showMessage(error.message,"error");
+        document.getElementById("count").textContent = "Unable to load applications";
+    }
+}
+
+async function decide(driverId,action) {
+    const remarks = document.getElementById("remarks-" + driverId).value.trim();
+    const verb = action === "approve" ? "approve" : "reject";
+    const payload = {action,remarks};
+
+    if(!confirm("Are you sure you want to " + verb + " this driver application?")) return;
+
+    try {
+        if(!csrfToken) await initializeCsrf();
+
+        const response = await fetch(`/api/waste/officer/drivers/${driverId}/decision`,{
+            method:"POST",
+            credentials:"same-origin",
+            headers:{
+                "Content-Type":"application/json",
+                "X-CSRF-Token":csrfToken
+            },
+            body:JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if(!response.ok) throw new Error(data.detail || "Unable to update application.");
+
+        showMessage(data.message || "Application updated.","success");
+        await loadApplications();
+    } catch(error) {
+        showMessage(error.message,"error");
+    }
+}
+
+async function logout() {
+    try {
+        if(!csrfToken) await initializeCsrf();
+        const response = await fetch("/officer/logout",{
+            method:"POST",
+            credentials:"same-origin",
+            headers:{"X-CSRF-Token":csrfToken}
+        });
+        if(response.redirected) {
+            window.location.href = response.url;
+        } else if(response.ok) {
+            window.location.href = "/officer/login";
+        } else {
+            showMessage("Unable to log out. Please try again.","error");
+        }
+    } catch(error) {
+        showMessage(error.message,"error");
+    }
+}
+
+(async function start() {
+    try {
+        await initializeCsrf();
+        await loadApplications();
+    } catch(error) {
+        showMessage(error.message,"error");
+    }
+})();
+</script>
+</body>
+</html>

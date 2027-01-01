@@ -22,7 +22,6 @@ geopandas==1.2.0
 shapely==2.1.2
 pyproj==3.7.2
 huggingface_hub==0.35.3
-redis==6.4.0
 slowapi==0.1.10
 
 pwdlib[argon2]
@@ -32,4 +31,10 @@ alembic
 
 requests
 
-requests
+# Citizen assistant runtime. Keep the verified Gemini SDK pin aligned with
+# requirements.txt; these pins were verified together on Python 3.11.9.
+google-genai==2.34.0
+langchain-core==1.9.7
+langchain-google-genai==4.4.3
+langgraph==1.3.6
+

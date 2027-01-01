@@ -1,0 +1,94 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waste Driver Login | CIVIX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b1220;color:#e5e7eb;font-family:Arial,sans-serif;display:grid;place-items:center;padding:24px}
+.card{width:100%;max-width:430px;background:#111c2e;border:1px solid #26364d;border-radius:16px;padding:30px;box-shadow:0 20px 60px #0005}
+h1{margin:0 0 8px;font-size:25px}
+p{color:#9ca3af;line-height:1.5;margin:0 0 24px}
+label{display:block;font-size:13px;color:#cbd5e1;margin:16px 0 7px}
+input{width:100%;padding:12px;border-radius:8px;border:1px solid #34445c;background:#0b1525;color:#fff;outline:none}
+input:focus{border-color:#38bdf8}
+button{width:100%;margin-top:22px;padding:13px;border:0;border-radius:9px;background:#0d9488;color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+a{color:#5eead4;text-decoration:none}
+.footer{text-align:center;margin-top:20px;color:#9ca3af;font-size:14px}
+#message{display:none;padding:12px;border-radius:8px;margin-top:16px;line-height:1.5}
+.error{display:block!important;background:#7f1d1d;color:#fee2e2}
+</style>
+</head>
+<body>
+<main class="card">
+<h1>Waste Driver Login</h1>
+<p>Sign in after your Waste Management Officer has approved your driver application.</p>
+
+<form id="loginForm">
+<label for="email">Email address</label>
+<input id="email" name="email" type="email" autocomplete="username" required>
+
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+
+<button id="submitButton" type="submit">Sign In</button>
+<div id="message" role="alert" aria-live="polite"></div>
+</form>
+
+<div class="footer">New driver? <a href="/waste/driver/register">Register here</a></div>
+</main>
+
+<script>
+const form = document.getElementById("loginForm");
+const message = document.getElementById("message");
+const button = document.getElementById("submitButton");
+
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    message.className = "";
+    message.textContent = "";
+    button.disabled = true;
+    button.textContent = "Signing in...";
+
+    try {
+        const csrfResponse = await fetch("/api/csrf-token", {
+            credentials: "same-origin"
+        });
+        if (!csrfResponse.ok) throw new Error("Unable to initialize secure login.");
+
+        const csrfData = await csrfResponse.json();
+        const body = new URLSearchParams(new FormData(form));
+
+        const response = await fetch("/waste/driver/login", {
+            method: "POST",
+            body,
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRF-Token": csrfData.csrf_token
+            },
+            redirect: "manual"
+        });
+
+        if (response.type === "opaqueredirect" || response.status === 303) {
+            window.location.href = "/waste/driver/dashboard";
+            return;
+        }
+
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+
+        throw new Error(data.detail || "Login failed.");
+    } catch (error) {
+        message.textContent = error.message || "Unable to sign in.";
+        message.className = "error";
+    } finally {
+        button.disabled = false;
+        button.textContent = "Sign In";
+    }
+});
+</script>
+</body>
+</html>

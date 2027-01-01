@@ -258,8 +258,30 @@ SECRET_KEY=your-secret-key
 ## ▶️ Run
 
 ```powershell
-uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
+
+For production, set `APP_ENV=production`, configure `DATABASE_URL` and
+`SESSION_SECRET_KEY`, then apply the existing Alembic revisions
+as a separate deployment step before starting the service:
+
+```powershell
+venv\Scripts\alembic.exe upgrade head
+venv\Scripts\python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+```
+
+NIVADA runs directly on PostgreSQL without Redis. Rate limiting and ephemeral
+assistant continuity memory use in-process storage per worker; in multi-instance
+deployments, enforce shared rate limits at the reverse proxy/API gateway layer.
+
+Production application startup does not create or alter database tables. The
+current Alembic history is incremental and assumes the legacy base schema already
+exists; a fresh database still needs the documented base schema/PostGIS setup.
+
+When running the web app and AI worker via Docker Compose against a PostgreSQL
+instance on the host machine (or a separate managed database), set
+`CONTAINER_DATABASE_URL` in `.env` (for example using `host.docker.internal:5432`
+on Docker Desktop) so local host commands keep using `DATABASE_URL`.
 
 Open:
 

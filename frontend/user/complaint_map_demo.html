@@ -1,0 +1,337 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIVIX | 3D Complaint Tracking Demo</title>
+
+<link href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: #080e18;
+    color: #e8eef7;
+    font-family: Arial, sans-serif;
+}
+#map {
+    position: absolute;
+    inset: 0;
+}
+.topbar {
+    position: absolute;
+    z-index: 5;
+    top: 18px;
+    left: 18px;
+    right: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: rgba(10,19,32,.94);
+    border: 1px solid #26364c;
+    border-radius: 13px;
+}
+.brand { font-size: 21px; font-weight: bold; }
+.brand span { color: #40b9ff; }
+.subtitle { color: #9aacc1; font-size: 11px; margin-top: 5px; }
+.demo {
+    color: #ffc46b;
+    background: #392b17;
+    padding: 8px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+}
+.panel {
+    position: absolute;
+    z-index: 5;
+    top: 105px;
+    left: 18px;
+    width: 290px;
+    padding: 18px;
+    border-radius: 13px;
+    background: rgba(10,19,32,.95);
+    border: 1px solid #26364c;
+}
+.panel h3 { margin: 0 0 8px; }
+.muted { color: #9aacc1; font-size: 12px; line-height: 1.6; }
+.legend {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 15px;
+    font-size: 12px;
+}
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+.red { background: #ff5252; }
+.orange { background: #ffae42; }
+.green { background: #35d69b; }
+.blue { background: #45aaff; }
+
+.locate {
+    position: absolute;
+    z-index: 5;
+    right: 18px;
+    bottom: 28px;
+    border: 1px solid #36516d;
+    background: #10243a;
+    color: white;
+    border-radius: 9px;
+    padding: 13px 17px;
+    cursor: pointer;
+}
+.details {
+    display: none;
+    position: absolute;
+    z-index: 6;
+    right: 18px;
+    top: 105px;
+    width: 290px;
+    padding: 20px;
+    background: rgba(10,19,32,.97);
+    border: 1px solid #36516d;
+    border-radius: 13px;
+}
+.details h3 { margin-top: 5px; }
+.details button {
+    width: 100%;
+    padding: 11px;
+    background: #1769a5;
+    border: 0;
+    color: white;
+    border-radius: 7px;
+    cursor: pointer;
+    margin-top: 14px;
+}
+.pin {
+    width: 30px;
+    height: 30px;
+    border: 3px solid white;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    box-shadow: 0 2px 12px #0009;
+    cursor: pointer;
+}
+.pin.redpin { background: #ef4444; }
+.pin.orangepin { background: #f59e0b; }
+.pin.greenpin { background: #10b981; }
+.pin.bluepin { background: #258be8; }
+@media(max-width:650px) {
+    .panel { width: 220px; top: 95px; }
+    .details { top: auto; bottom: 85px; right: 12px; width: 240px; }
+    .topbar { left: 10px; right: 10px; }
+}
+</style>
+</head>
+
+<body>
+<div id="map"></div>
+
+<div class="topbar">
+    <div>
+        <div class="brand">CIVIX <span>3D MAP</span></div>
+        <div class="subtitle">Citizen Complaint Tracking Experience</div>
+    </div>
+    <div class="demo">DEMO MODE</div>
+</div>
+
+<div class="panel">
+    <h3>Nearby Area</h3>
+    <div class="muted" id="location">
+        Requesting your location...
+    </div>
+    <hr style="border-color:#26364c;margin:15px 0">
+
+    <strong style="font-size:13px">Map Legend</strong>
+    <div class="legend"><span class="dot red"></span> New complaint</div>
+    <div class="legend"><span class="dot orange"></span> Under review</div>
+    <div class="legend"><span class="dot green"></span> Resolved</div>
+    <div class="legend"><span class="dot blue"></span> Hospital / Emergency</div>
+
+    <p class="muted" style="margin-top:18px">
+        All markers are simulated examples.
+        They are not real complaints or service locations.
+    </p>
+</div>
+
+<div class="details" id="details">
+    <div class="muted" id="complaintId">DEMO COMPLAINT</div>
+    <h3 id="complaintTitle">Road Damage</h3>
+    <div class="muted" id="complaintStatus">Status: Under Review</div>
+    <hr style="border-color:#26364c">
+    <p class="muted" id="complaintDescription">
+        Example complaint tracking information.
+    </p>
+    <button onclick="document.getElementById('details').style.display='none'">
+        Close Details
+    </button>
+</div>
+
+<button class="locate" onclick="locateMe()">◎ My Location</button>
+
+<script>
+const fallback = [72.78, 19.69]; // Palghar city fallback
+let center = fallback;
+let map;
+
+function initializeMap() {
+    map = new maplibregl.Map({
+        container: 'map',
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: center,
+        zoom: 15,
+        pitch: 60,
+        bearing: -15,
+        antialias: true
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), 'bottom-left');
+
+    map.on('load', () => {
+        // Attempt realistic 3D building extrusion.
+        const buildingSource = map.getSource('openmaptiles');
+        const buildingLayer = map.getStyle().layers.find(
+            layer => layer['source-layer'] === 'building'
+        );
+
+        if (buildingSource && buildingLayer) {
+            map.addLayer({
+                id: 'civix-3d-buildings',
+                source: 'openmaptiles',
+                'source-layer': 'building',
+                type: 'fill-extrusion',
+                minzoom: 14,
+                filter: ['!=', ['get', 'hide_3d'], true],
+                paint: {
+                    'fill-extrusion-color': '#71869e',
+                    'fill-extrusion-height': [
+                        'coalesce', ['get', 'render_height'], 8
+                    ],
+                    'fill-extrusion-base': [
+                        'coalesce', ['get', 'render_min_height'], 0
+                    ],
+                    'fill-extrusion-opacity': 0.8
+                }
+            }, buildingLayer.id);
+        }
+
+        addDemoMarkers();
+    });
+}
+
+function addMarker(lng, lat, color, data) {
+    const element = document.createElement('div');
+    element.className = 'pin ' + color;
+
+    element.addEventListener('click', () => {
+        document.getElementById('details').style.display = 'block';
+        document.getElementById('complaintId').textContent = data.id;
+        document.getElementById('complaintTitle').textContent = data.title;
+        document.getElementById('complaintStatus').textContent = data.status;
+        document.getElementById('complaintDescription').textContent =
+            data.description;
+    });
+
+    new maplibregl.Marker({
+        element,
+        anchor: 'bottom'
+    }).setLngLat([lng, lat]).addTo(map);
+}
+
+function addDemoMarkers() {
+    const lat = center[1];
+    const lng = center[0];
+
+    // All offsets below are illustrative, not real locations.
+    addMarker(lng + .0012, lat + .0008, 'redpin', {
+        id: 'DEMO-001',
+        title: 'Road Damage',
+        status: 'New complaint',
+        description: 'Example: A road damage complaint submitted by a citizen.'
+    });
+
+    addMarker(lng - .0015, lat + .0011, 'orangepin', {
+        id: 'DEMO-002',
+        title: 'Water Supply',
+        status: 'Under review',
+        description: 'Example: A water supply complaint awaiting review.'
+    });
+
+    addMarker(lng + .0018, lat - .0012, 'greenpin', {
+        id: 'DEMO-003',
+        title: 'Streetlight',
+        status: 'Resolved',
+        description: 'Example: A streetlight complaint marked resolved.'
+    });
+
+    addMarker(lng - .001, lat - .001, 'bluepin', {
+        id: 'DEMO-SERVICE',
+        title: 'Example Hospital',
+        status: 'Demo service location',
+        description: 'Illustrative healthcare service marker. Not a verified hospital.'
+    });
+}
+
+function locateMe() {
+    if (!navigator.geolocation) {
+        alert('Geolocation is not supported by this browser.');
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(position => {
+        center = [
+            position.coords.longitude,
+            position.coords.latitude
+        ];
+
+        map.flyTo({
+            center,
+            zoom: 16,
+            pitch: 60,
+            duration: 1800
+        });
+
+        document.getElementById('location').textContent =
+            'Your current browser location is being displayed.';
+
+    }, () => {
+        alert('Location permission denied or unavailable. Showing fallback area.');
+    }, {
+        enableHighAccuracy: true,
+        timeout: 12000
+    });
+}
+
+if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(position => {
+        center = [
+            position.coords.longitude,
+            position.coords.latitude
+        ];
+
+        document.getElementById('location').textContent =
+            'Nearby map centered on your current location.';
+
+        initializeMap();
+    }, () => {
+        document.getElementById('location').textContent =
+            'Location unavailable. Showing Palghar fallback area.';
+        initializeMap();
+    }, {
+        enableHighAccuracy: true,
+        timeout: 12000
+    });
+} else {
+    document.getElementById('location').textContent =
+        'Location unavailable. Showing Palghar fallback area.';
+    initializeMap();
+}
+</script>
+</body>
+</html>
