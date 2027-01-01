@@ -14,6 +14,7 @@ from backend.app.db.model import (
     Country, State, District, Taluka, Village,
 )
 from backend.app.security.password import hash_password, verify_password
+from backend.app.security.rate_limit import limiter
 
 router = APIRouter(tags=["Waste Management"])
 
@@ -70,7 +71,9 @@ def waste_driver_login_page():
     return FileResponse(page)
 
 @router.post("/waste/driver/register")
+@limiter.limit("5/minute")
 async def register_waste_driver(
+    request: Request,
     name: str = Form(...),
     email: str = Form(...),
     phone: str = Form(...),
@@ -156,6 +159,7 @@ async def register_waste_driver(
 
 
 @router.post("/waste/driver/login")
+@limiter.limit("5/minute")
 def login_waste_driver(
     request: Request,
     email: str = Form(...),

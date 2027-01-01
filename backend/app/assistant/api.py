@@ -1,4 +1,4 @@
-﻿import json
+import json
 import logging
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -86,7 +86,6 @@ router = APIRouter(
     route_class=AssistantBodyLimitRoute,
 )
 MAX_REQUEST_BYTES = 16 * 1024
-FRONTEND_PAGE = Path(__file__).resolve().parents[3] / "frontend" / "user" / "assistant.html"
 
 
 def _require_citizen(request: Request) -> int:
@@ -98,11 +97,6 @@ def _require_citizen(request: Request) -> int:
         })
     return user_id
 
-
-@router.get("/user/assistant")
-async def assistant_page(request: Request):
-    await run_in_threadpool(_require_citizen, request)
-    return FileResponse(FRONTEND_PAGE)
 
 
 @router.post("/api/user/assistant/chat", response_model=AssistantChatResponse)

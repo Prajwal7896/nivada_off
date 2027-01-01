@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 from contextlib import AsyncExitStack
 import unittest
 from unittest.mock import patch
@@ -123,6 +123,104 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
             result = await detail.ainvoke({"complaint_id": 9})
         self.assertEqual(seen, [120])
         self.assertIn('"found":false', result)
+
+    async def test_complaint_detail_maps_timestamp_to_submitted_date(self):
+        import json
+        from datetime import datetime
+
+        submitted = datetime(2026, 12, 30, 9, 15, 0)
+        with patch.object(tools, "_open_citizen_db", return_value=FakeDB()), \
+             patch.object(tools, "get_complaint", return_value={
+                 "id": 9,
+                 "category": "Water",
+                 "status": "pending",
+                 "priority": "high",
+                 "department": "Water Department",
+                 "ai_status": "completed",
+                 "water_subtype": "leakage",
+                 "timestamp": submitted,
+             }):
+            detail = next(item for item in tools.build_citizen_tools(120) if item.name == "get_my_complaint")
+            payload = json.loads(await detail.ainvoke({"complaint_id": 9}))
+
+        self.assertTrue(payload["found"])
+        self.assertEqual(payload["complaint"]["submitted_date"], submitted.isoformat())
+
+    async def test_complaint_detail_exposes_safe_department_fields(self):
+        import json
+        from datetime import datetime
+
+        submitted = datetime(2026, 12, 30, 9, 15, 0)
+        cases = [
+            (
+                {
+                    "id": 10,
+                    "category": "Water",
+                    "water_subtype": "leakage",
+                    "timestamp": submitted,
+                },
+                {"water_subtype": "leakage"},
+            ),
+            (
+                {
+                    "id": 11,
+                    "category": "Electricity",
+                    "electricity_subtype": "power_outage",
+                    "electricity_subtype_status": "review_required",
+                    "electricity_review_required": True,
+                    "electricity_review_reason": "possible_live_wire_hazard",
+                    "timestamp": submitted,
+                },
+                {
+                    "electricity_subtype": "power_outage",
+                    "electricity_subtype_status": "review_required",
+                    "electricity_review_required": True,
+                    "electricity_review_reason": "possible_live_wire_hazard",
+                },
+            ),
+            (
+                {
+                    "id": 12,
+                    "category": "Waste Management",
+                    "waste_location_type": "Household",
+                    "waste_subtype": None,
+                    "waste_subtype_status": "manual_review",
+                    "timestamp": submitted,
+                },
+                {
+                    "waste_location_type": "Household",
+                    "waste_subtype": None,
+                    "waste_subtype_status": "manual_review",
+                },
+            ),
+            (
+                {
+                    "id": 13,
+                    "category": "Healthcare",
+                    "healthcare_status": {
+                        "profession": {"status": "review_required", "label": "Doctor", "confidence": 0.51},
+                        "service": {"status": "completed", "label": "Emergency", "confidence": 0.92},
+                    },
+                    "timestamp": submitted,
+                },
+                {
+                    "healthcare_status": {
+                        "profession": {"status": "review_required", "label": "Doctor", "confidence": 0.51},
+                        "service": {"status": "completed", "label": "Emergency", "confidence": 0.92},
+                    },
+                },
+            ),
+        ]
+
+        detail = next(item for item in tools.build_citizen_tools(120) if item.name == "get_my_complaint")
+        for record, expected in cases:
+            with self.subTest(category=record["category"]):
+                with patch.object(tools, "_open_citizen_db", return_value=FakeDB()), \
+                     patch.object(tools, "get_complaint", return_value=record):
+                    payload = json.loads(await detail.ainvoke({"complaint_id": record["id"]}))
+                self.assertTrue(payload["found"])
+                for key, value in expected.items():
+                    self.assertEqual(payload["complaint"][key], value)
 
     async def test_complaint_list_is_bound_to_each_session_actor(self):
         seen = []
@@ -505,12 +603,11 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(caught.exception.detail["code"], "request_too_large")
 
     async def test_context_is_bounded_and_namespaced_by_actor(self):
-        with patch.object(memory.redis_store, "redis_client", None):
-            store = memory.ConversationStore()
-            cid = uuid4()
-            await store.save(10, cid, [{"role": "user", "content": f"turn {i}"} for i in range(20)])
-            own = await store.load(10, cid)
-            other = await store.load(11, cid)
+        store = memory.ConversationStore()
+        cid = uuid4()
+        await store.save(10, cid, [{"role": "user", "content": f"turn {i}"} for i in range(20)])
+        own = await store.load(10, cid)
+        other = await store.load(11, cid)
         self.assertEqual(len(own), 20)
         self.assertEqual(own[0]["content"], "turn 0")
         self.assertEqual(other, [])
@@ -525,9 +622,7 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
             [{"role": "user", "content": "Expired"}],
         )
 
-        with patch.object(memory.redis_store, "redis_client", None):
-            loaded = await store.load(42, cid)
-
+        loaded = await store.load(42, cid)
         self.assertEqual(loaded, [])
         self.assertNotIn(key, store._local)
 
@@ -537,21 +632,19 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
 
         try:
             memory.MAX_LOCAL_CONVERSATIONS = 2
+            ids = [uuid4() for _ in range(3)]
 
-            with patch.object(memory.redis_store, "redis_client", None):
-                ids = [uuid4() for _ in range(3)]
+            for index, cid in enumerate(ids):
+                await store.save(
+                    42,
+                    cid,
+                    [{"role": "user", "content": f"Conversation {index}"}],
+                )
 
-                for index, cid in enumerate(ids):
-                    await store.save(
-                        42,
-                        cid,
-                        [{"role": "user", "content": f"Conversation {index}"}],
-                    )
-
-                self.assertEqual(len(store._local), 2)
-                self.assertNotIn(store._key(42, ids[0]), store._local)
-                self.assertIn(store._key(42, ids[1]), store._local)
-                self.assertIn(store._key(42, ids[2]), store._local)
+            self.assertEqual(len(store._local), 2)
+            self.assertNotIn(store._key(42, ids[0]), store._local)
+            self.assertIn(store._key(42, ids[1]), store._local)
+            self.assertIn(store._key(42, ids[2]), store._local)
         finally:
             memory.MAX_LOCAL_CONVERSATIONS = original_limit
 
@@ -572,94 +665,56 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
             memory.MAX_CONTENT_CHARS,
         )
 
-    async def test_redis_loads_and_saves_conversation_history(self):
-        class FakeRedis:
-            def __init__(self):
-                self.data = {}
-
-            async def set(self, key, value, ex):
-                self.data[key] = value
-                self.ttl = ex
-
-            async def get(self, key):
-                return self.data.get(key)
-
-        fake_redis = FakeRedis()
+    async def test_conversation_store_persists_summary_and_enforces_ttl(self):
         store = memory.ConversationStore()
         cid = uuid4()
-        turns = [{"role": "user", "content": "Redis test"}]
+        turns = [{"role": "user", "content": "Water supply issue"}]
+        await store.save_context(42, cid, "Prior summary", turns)
 
-        with patch.object(memory.redis_store, "redis_client", fake_redis):
-            await store.save(42, cid, turns)
-            loaded = await store.load(42, cid)
+        loaded = await store.load_context(42, cid)
+        self.assertEqual(loaded["summary"], "Prior summary")
+        self.assertEqual(loaded["turns"], turns)
 
-        self.assertEqual(loaded, turns)
-        self.assertEqual(fake_redis.ttl, memory.CONVERSATION_TTL_SECONDS)
-        self.assertEqual(
-            list(fake_redis.data),
-            [store._key(42, cid)],
-        )
+        other = await store.load_context(43, cid)
+        self.assertEqual(other, {"summary": "", "turns": []})
 
-    async def test_invalid_redis_payload_falls_back_to_local_memory(self):
-        class FakeRedis:
-            async def get(self, key):
-                return "{invalid-json"
-
-            async def set(self, key, value, ex):
-                pass
-
+    async def test_conversation_store_handles_legacy_list_and_invalid_entries(self):
         store = memory.ConversationStore()
-        cid = uuid4()
-        key = store._key(42, cid)
-        store._local[key] = (
-            memory.time.monotonic() + memory.CONVERSATION_TTL_SECONDS,
-            [{"role": "user", "content": "Local fallback"}],
-        )
+        legacy_cid = uuid4()
+        bad_cid = uuid4()
+        expires = memory.time.monotonic() + memory.CONVERSATION_TTL_SECONDS
 
-        with patch.object(memory.redis_store, "redis_client", FakeRedis()):
-            loaded = await store.load(42, cid)
+        store._local[store._key(42, legacy_cid)] = (
+            expires,
+            [{"role": "user", "content": "Legacy turn"}],
+        )
+        store._local[store._key(42, bad_cid)] = (
+            expires,
+            "corrupted-not-a-dict",
+        )
 
         self.assertEqual(
-            loaded,
-            [{"role": "user", "content": "Local fallback"}],
+            await store.load_context(42, legacy_cid),
+            {"summary": "", "turns": [{"role": "user", "content": "Legacy turn"}]},
+        )
+        self.assertEqual(
+            await store.load_context(42, bad_cid),
+            {"summary": "", "turns": []},
+        )
+        self.assertNotIn(store._key(42, bad_cid), store._local)
+
+    async def test_missing_conversation_returns_empty_context(self):
+        store = memory.ConversationStore()
+        self.assertEqual(
+            await store.load_context(42, uuid4()),
+            {"summary": "", "turns": []},
         )
 
-    async def test_redis_read_failure_falls_back_to_local_memory(self):
-        class BrokenRedis:
-            async def get(self, key):
-                raise RuntimeError("Redis unavailable")
-
-        store = memory.ConversationStore()
-        cid = uuid4()
-        key = store._key(42, cid)
-        expected = [{"role": "user", "content": "Read fallback"}]
-        store._local[key] = (
-            memory.time.monotonic() + memory.CONVERSATION_TTL_SECONDS,
-            expected,
-        )
-
-        with patch.object(memory.redis_store, "redis_client", BrokenRedis()):
-            loaded = await store.load(42, cid)
-
-        self.assertEqual(loaded, expected)
-
-    async def test_redis_write_failure_preserves_local_conversation(self):
-        class BrokenRedis:
-            async def set(self, key, value, ex):
-                raise RuntimeError("Redis unavailable")
-
-            async def get(self, key):
-                return None
-
-        store = memory.ConversationStore()
-        cid = uuid4()
-        turns = [{"role": "user", "content": "Write fallback"}]
-
-        with patch.object(memory.redis_store, "redis_client", BrokenRedis()):
-            await store.save(42, cid, turns)
-            loaded = await store.load(42, cid)
-
-        self.assertEqual(loaded, turns)
+    async def test_decode_rejects_invalid_json_or_structure(self):
+        with self.assertRaises(ValueError):
+            memory.ConversationStore._decode("{invalid-json")
+        with self.assertRaises(ValueError):
+            memory.ConversationStore._decode('"just-a-string"')
 
     def test_tool_schema_rejects_unbounded_arguments(self):
         with self.assertRaises(ValidationError):

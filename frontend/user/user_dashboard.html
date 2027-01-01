@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -140,6 +140,7 @@
             animation: fadeInScale 0.3s ease forwards;
         }
     </style>
+<link rel="stylesheet" href="/static/user/civix-assistant.css">
 </head>
 <body class="min-h-screen relative flex flex-col justify-between selection:bg-cyan-500 selection:text-white">
 
@@ -159,12 +160,6 @@
         </div>
 
         <div class="flex items-center space-x-4">
-            <a href="/user/assistant"
-            class="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass-card text-cyan-400 hover:text-white hover:border-cyan-400/50 transition-all text-sm font-medium"
-            title="CIVIX Assistant">
-                <i class="fa-solid fa-comments"></i>
-                <span>Assistant</span>
-            </a>
             <a href="/user/insights"
             class="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass-card text-cyan-400 hover:text-white hover:border-cyan-400/50 transition-all text-sm font-medium"
             title="Complaint Insights">
@@ -407,7 +402,7 @@
                         <p id="detail-electricity-review" class="text-xs text-amber-300 mt-2"></p>
                     </div>
                     <div id="detail-electricity-hazard" class="hidden sm:col-span-2 p-4 rounded-xl bg-rose-950/60 border border-rose-500/50">
-                        <p class="font-bold text-rose-300">⚠ Possible live-wire hazard</p>
+                        <p class="font-bold text-rose-300">âš  Possible live-wire hazard</p>
                         <p class="text-sm text-rose-200 mt-2">Stay away from fallen or exposed wires. Do not touch the wire or nearby objects. Keep others away and contact the appropriate emergency service or electricity provider immediately. Wait for authorized personnel.</p>
                         <p class="text-xs text-rose-300 mt-2">This complaint requires human review. Do not approach the hazard.</p>
                     </div>
@@ -730,10 +725,10 @@
                 const electricitySubtype = isElectricity ? String(complaint.electricity_subtype || "") : "";
                 const electricityReview = isElectricity && Boolean(complaint.electricity_review_required);
                 const electricitySubtypeLabel = isElectricity
-                    ? `<div class="text-xs text-amber-300 mt-1">Electricity type: ${escapeHtml(electricitySubtype || "Awaiting classification")}${electricityReview ? " · Manual review required" : ""}</div>`
+                    ? `<div class="text-xs text-amber-300 mt-1">Electricity type: ${escapeHtml(electricitySubtype || "Awaiting classification")}${electricityReview ? " Â· Manual review required" : ""}</div>`
                     : "";
                 const electricityHazardLabel = electricityReview && complaint.electricity_review_reason === "possible_live_wire_hazard"
-                    ? `<div class="text-xs text-rose-300 mt-1 font-semibold">⚠ Possible live-wire hazard — stay away.</div>`
+                    ? `<div class="text-xs text-rose-300 mt-1 font-semibold">âš  Possible live-wire hazard â€” stay away.</div>`
                     : "";
 const date = formatDate(
                     complaint.submitted_date ||
@@ -859,7 +854,7 @@ const date = formatDate(
             const modal = document.createElement("div");
             modal.className = "fixed inset-0 z-[100] bg-slate-950/80 flex items-center justify-center p-4";
             healthcareSelectedHospitalId = null;
-            modal.innerHTML = `<div class="glass-card rounded-2xl p-6 w-full max-w-5xl max-h-[90vh] overflow-y-auto"><div class="flex justify-between items-center"><h2 class="text-xl font-bold text-white">Eligible hospitals</h2><button class="text-slate-300" onclick="if(healthcareMap){healthcareMap.remove();healthcareMap=null}this.closest('.fixed').remove()">Close</button></div><div class="text-sm text-slate-400 my-3">Loading classification and verified service matchesâ€¦</div><div class="grid grid-cols-2 md:grid-cols-4 gap-2 my-3"><input id="hospital-search" placeholder="Search hospital or area" class="glass-input rounded-lg p-2"><input id="hospital-radius" type="number" min="1" max="500" placeholder="Radius km" class="glass-input rounded-lg p-2"><input id="hospital-rating" type="number" min="0" max="5" step="0.1" placeholder="Minimum rating" class="glass-input rounded-lg p-2"><select id="hospital-tier" class="glass-input rounded-lg p-2"><option value="">All subscription tiers</option><option value="high">High subscription</option><option value="low">Low subscription</option></select></div><button id="hospital-filter-button" class="px-3 py-2 rounded-lg bg-cyan-500/20 text-cyan-300">Apply filters</button><div id="healthcare-hospital-map" class="my-4 rounded-xl overflow-hidden" style="height:320px"></div><div id="healthcare-match-list" class="grid md:grid-cols-2 gap-3"></div><div class="flex justify-between mt-4"><button id="hospital-prev" class="px-3 py-2 rounded-lg bg-slate-700 text-white">Previous</button><span id="hospital-page" class="text-slate-400 text-sm self-center"></span><button id="hospital-next" class="px-3 py-2 rounded-lg bg-slate-700 text-white">Next</button></div></div>`;
+            modal.innerHTML = `<div class="glass-card rounded-2xl p-6 w-full max-w-5xl max-h-[90vh] overflow-y-auto"><div class="flex justify-between items-center"><h2 class="text-xl font-bold text-white">Eligible hospitals</h2><button class="text-slate-300" onclick="if(healthcareMap){healthcareMap.remove();healthcareMap=null}this.closest('.fixed').remove()">Close</button></div><div class="text-sm text-slate-400 my-3">Loading classification and verified service matchesÃ¢â‚¬Â¦</div><div class="grid grid-cols-2 md:grid-cols-4 gap-2 my-3"><input id="hospital-search" placeholder="Search hospital or area" class="glass-input rounded-lg p-2"><input id="hospital-radius" type="number" min="1" max="500" placeholder="Radius km" class="glass-input rounded-lg p-2"><input id="hospital-rating" type="number" min="0" max="5" step="0.1" placeholder="Minimum rating" class="glass-input rounded-lg p-2"><select id="hospital-tier" class="glass-input rounded-lg p-2"><option value="">All subscription tiers</option><option value="high">High subscription</option><option value="low">Low subscription</option></select></div><button id="hospital-filter-button" class="px-3 py-2 rounded-lg bg-cyan-500/20 text-cyan-300">Apply filters</button><div id="healthcare-hospital-map" class="my-4 rounded-xl overflow-hidden" style="height:320px"></div><div id="healthcare-match-list" class="grid md:grid-cols-2 gap-3"></div><div class="flex justify-between mt-4"><button id="hospital-prev" class="px-3 py-2 rounded-lg bg-slate-700 text-white">Previous</button><span id="hospital-page" class="text-slate-400 text-sm self-center"></span><button id="hospital-next" class="px-3 py-2 rounded-lg bg-slate-700 text-white">Next</button></div></div>`;
             document.body.appendChild(modal);
             try { await ensureHospitalMapLibrary(); }
             catch (error) { modal.querySelector(".text-sm").textContent = `${error.message}; hospital results remain available below.`; }
@@ -876,7 +871,7 @@ const date = formatDate(
                 if (!response.ok) throw new Error(data.detail || "Hospital matching is unavailable");
                 const list = modal.querySelector("#healthcare-match-list");
                 const status = modal.querySelector(".text-sm");
-                status.textContent = `Profession: ${escapeHtml(data.profession)} Â· Service: ${escapeHtml(data.service)} Â· Eligible matches: ${data.total}`;
+                status.textContent = `Profession: ${escapeHtml(data.profession)} Ã‚Â· Service: ${escapeHtml(data.service)} Ã‚Â· Eligible matches: ${data.total}`;
                 modal.querySelector(".healthcare-provisional-notice")?.remove();
                 if (data.is_provisional) {
                     const notice = document.createElement("div");
@@ -886,7 +881,7 @@ const date = formatDate(
                 }
                 const term=modal.querySelector("#hospital-search").value.trim().toLowerCase();
                 const shown=data.items.filter(h=>!term||`${h.name} ${h.address}`.toLowerCase().includes(term));
-                list.innerHTML = shown.length ? shown.map(h => `<article id="hospital-card-${h.id}" class="rounded-xl border ${healthcareSelectedHospitalId===h.id?'border-cyan-400':'border-slate-700'} p-4"><h3 class="font-semibold text-white">${escapeHtml(h.name)}</h3><p class="text-sm text-slate-300">${escapeHtml(h.address)}</p><p class="text-xs text-slate-400">Rating: ${h.rating ?? "Not rated"} Â· ${h.distance_km == null ? "Distance unavailable" : `${Number(h.distance_km).toFixed(1)} km straight-line estimate`} Â· ${escapeHtml(h.service)} Â· ${escapeHtml(h.availability)}</p><button class="mt-3 px-3 py-2 rounded-lg bg-cyan-500/20 text-cyan-200" onclick="selectHealthcareHospital(${h.id})">View / select</button>${data.is_provisional ? "" : `<button class="mt-3 ml-2 px-3 py-2 rounded-lg bg-cyan-500 text-slate-950 font-semibold" onclick="assignHealthcareHospital(${complaintId},${h.id},this)">Assign here</button>`}</article>`).join("") : '<p class="text-slate-400">No eligible hospitals match these filters.</p>';
+                list.innerHTML = shown.length ? shown.map(h => `<article id="hospital-card-${h.id}" class="rounded-xl border ${healthcareSelectedHospitalId===h.id?'border-cyan-400':'border-slate-700'} p-4"><h3 class="font-semibold text-white">${escapeHtml(h.name)}</h3><p class="text-sm text-slate-300">${escapeHtml(h.address)}</p><p class="text-xs text-slate-400">Rating: ${h.rating ?? "Not rated"} Ã‚Â· ${h.distance_km == null ? "Distance unavailable" : `${Number(h.distance_km).toFixed(1)} km straight-line estimate`} Ã‚Â· ${escapeHtml(h.service)} Ã‚Â· ${escapeHtml(h.availability)}</p><button class="mt-3 px-3 py-2 rounded-lg bg-cyan-500/20 text-cyan-200" onclick="selectHealthcareHospital(${h.id})">View / select</button>${data.is_provisional ? "" : `<button class="mt-3 ml-2 px-3 py-2 rounded-lg bg-cyan-500 text-slate-950 font-semibold" onclick="assignHealthcareHospital(${complaintId},${h.id},this)">Assign here</button>`}</article>`).join("") : '<p class="text-slate-400">No eligible hospitals match these filters.</p>';
                 modal.querySelector("#hospital-page").textContent=`Page ${page+1} of ${Math.max(1,Math.ceil(data.total/10))}`;
                 modal.querySelector("#hospital-prev").disabled=page===0;modal.querySelector("#hospital-next").disabled=(page+1)*10>=data.total;
                 renderHealthcareHospitalMap(data.items,data.citizen_location);
@@ -912,10 +907,10 @@ const date = formatDate(
             if(!healthcareMap){
                 if(!fallback&&!citizenHasLocation){element.innerHTML='<div class="p-4 text-slate-400">Map location is unavailable until a verified hospital or your complaint has valid coordinates.</div>';return}
                 const center=citizenHasLocation?[citizenLocation.latitude,citizenLocation.longitude]:[fallback.latitude,fallback.longitude];
-                healthcareMap=L.map(element).setView(center,12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'Â© OpenStreetMap'}).addTo(healthcareMap)
+                healthcareMap=L.map(element).setView(center,12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'Ã‚Â© OpenStreetMap'}).addTo(healthcareMap)
             }
             healthcareMarkers.forEach(marker=>marker.remove());healthcareMarkers=[];
-            hospitals.forEach(h=>{if(!Number.isFinite(h.latitude)||!Number.isFinite(h.longitude))return;const marker=L.marker([h.latitude,h.longitude]).addTo(healthcareMap).bindPopup(`<b>${escapeHtml(h.name)}</b><br>${escapeHtml(h.service)} Â· ${escapeHtml(h.availability)}<br>Profession support: ${escapeHtml((h.professions||[]).join(', '))}<br>Hospital verification: ${escapeHtml(h.verification_status)}<br>Rating: ${h.rating??'Not rated'}<br>${escapeHtml(h.address)}`);marker.hospitalId=h.id;marker.on('click',()=>{healthcareSelectedHospitalId=h.id;document.querySelectorAll('[id^="hospital-card-"]').forEach(card=>card.classList.remove('border-cyan-400'));document.getElementById(`hospital-card-${h.id}`)?.classList.add('border-cyan-400')});healthcareMarkers.push(marker)});
+            hospitals.forEach(h=>{if(!Number.isFinite(h.latitude)||!Number.isFinite(h.longitude))return;const marker=L.marker([h.latitude,h.longitude]).addTo(healthcareMap).bindPopup(`<b>${escapeHtml(h.name)}</b><br>${escapeHtml(h.service)} Ã‚Â· ${escapeHtml(h.availability)}<br>Profession support: ${escapeHtml((h.professions||[]).join(', '))}<br>Hospital verification: ${escapeHtml(h.verification_status)}<br>Rating: ${h.rating??'Not rated'}<br>${escapeHtml(h.address)}`);marker.hospitalId=h.id;marker.on('click',()=>{healthcareSelectedHospitalId=h.id;document.querySelectorAll('[id^="hospital-card-"]').forEach(card=>card.classList.remove('border-cyan-400'));document.getElementById(`hospital-card-${h.id}`)?.classList.add('border-cyan-400')});healthcareMarkers.push(marker)});
             setTimeout(()=>healthcareMap.invalidateSize(),100);
         }
 
@@ -982,19 +977,19 @@ const date = formatDate(
             ambulanceTrackingMap = L.map(mapElement).setView([20.5937, 78.9629], 5);
             L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
                 maxZoom: 19,
-                attribution: "© OpenStreetMap"
+                attribution: "Â© OpenStreetMap"
             }).addTo(ambulanceTrackingMap);
 
             const ambulanceIcon = L.divIcon({
                 className: "ambulance-live-icon",
-                html: '<div style="font-size:28px;line-height:30px">🚑</div>',
+                html: '<div style="font-size:28px;line-height:30px">ðŸš‘</div>',
                 iconSize: [32, 32],
                 iconAnchor: [16, 16]
             });
 
             const destinationIcon = L.divIcon({
                 className: "ambulance-destination-icon",
-                html: '<div style="font-size:25px;line-height:28px">📍</div>',
+                html: '<div style="font-size:25px;line-height:28px">ðŸ“</div>',
                 iconSize: [28, 28],
                 iconAnchor: [14, 14]
             });
@@ -1093,7 +1088,7 @@ const date = formatDate(
                     }
 
                     const gpsText = location
-                        ? `${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)} · accuracy ${Math.round(Number(location.accuracy_m) || 0)} m`
+                        ? `${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)} Â· accuracy ${Math.round(Number(location.accuracy_m) || 0)} m`
                         : "No GPS update received";
 
                     const timestamp = location?.updated_at
@@ -1110,10 +1105,10 @@ const date = formatDate(
                         : "unavailable";
 
                     status.textContent =
-                        `${data.status} · GPS: ${gpsText} · updated ${timestamp}` +
-                        `${data.stale_location ? " · WARNING: GPS LOCATION STALE" : ""}` +
-                        ` · Road distance: ${distanceText} · ETA: ${etaText}` +
-                        ` · Route: ${data.route_status}`;
+                        `${data.status} Â· GPS: ${gpsText} Â· updated ${timestamp}` +
+                        `${data.stale_location ? " Â· WARNING: GPS LOCATION STALE" : ""}` +
+                        ` Â· Road distance: ${distanceText} Â· ETA: ${etaText}` +
+                        ` Â· Route: ${data.route_status}`;
 
                     setTimeout(() => ambulanceTrackingMap?.invalidateSize(), 100);
 
@@ -1319,7 +1314,7 @@ const date = formatDate(
                 return labels[status] || "Pending";
             };
 
-            return `Profession: ${describe("profession")} Â· Service: ${describe("service")}`;
+            return `Profession: ${describe("profession")} Ã‚Â· Service: ${describe("service")}`;
         }
         function renderHealthcareStage(stage) {
             const status = String(stage?.status || "pending").toLowerCase();
@@ -1900,6 +1895,7 @@ const date = formatDate(
             }
         });
     </script>
+<script src="/static/user/civix-assistant.js" defer></script>
 </body>
 </html>
 

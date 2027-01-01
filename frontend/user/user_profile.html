@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Profile — NIVADA AI Platform</title>
+    <title>My Profile â€” NIVADA AI Platform</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -91,6 +91,7 @@
             cursor: not-allowed;
         }
 </style>
+<link rel="stylesheet" href="/static/user/civix-assistant.css">
 </head>
 <body class="bg-nivada-bg text-slate-100 font-sans min-h-screen relative overflow-x-hidden selection:bg-sky-500 selection:text-white">
 
@@ -220,7 +221,7 @@
                         
                         <div class="mt-3 inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                            <span>● Active</span>
+                            <span>â— Active</span>
                         </div>
 
                         <div class="w-full mt-6 pt-6 border-t border-slate-800">
@@ -390,7 +391,7 @@
                         <div class="space-y-1 mb-4 sm:mb-0">
                             <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold block">Password</span>
                             <div class="flex items-center space-x-2">
-                                <span class="text-slate-200 tracking-widest text-lg font-mono">••••••••••••</span>
+                                <span class="text-slate-200 tracking-widest text-lg font-mono">â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢</span>
                                 <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Secured</span>
                             </div>
                         </div>
@@ -879,7 +880,7 @@
                 cancelEditMode();
 
                 showToast(
-                    "✓ Profile Updated",
+                    "âœ“ Profile Updated",
                     "Your profile has been updated successfully.",
                     "success"
                 );
@@ -922,7 +923,7 @@
                 avatarImg.classList.remove('hidden');
                 initials.classList.add('hidden');
 
-                showToast('✓ Photo Updated', 'Profile photo updated successfully.', 'success');
+                showToast('âœ“ Photo Updated', 'Profile photo updated successfully.', 'success');
             };
             reader.readAsDataURL(file);
         }
@@ -1064,7 +1065,7 @@
                 btn.disabled = false;
 
                 closePasswordModal();
-                showToast('✓ Password Updated', 'Your account password has been updated securely.', 'success');
+                showToast('âœ“ Password Updated', 'Your account password has been updated securely.', 'success');
             }, 900);
         }
 
@@ -1119,5 +1120,6 @@
             window.location.href = "/user/login";
         }
     </script>
+<script src="/static/user/civix-assistant.js" defer></script>
 </body>
 </html>\n

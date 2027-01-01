@@ -1,7 +1,14 @@
-﻿import sqlite3
+import sqlite3
+
+import os
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+
+
+# Tests use isolated in-memory databases. Apply test environment before
+# application modules inspect APP_ENV.
+os.environ["APP_ENV"] = "test"
 
 
 @event.listens_for(Engine, "connect")

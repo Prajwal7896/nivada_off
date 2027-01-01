@@ -22,7 +22,6 @@ geopandas==1.2.0
 shapely==2.1.2
 pyproj==3.7.2
 huggingface_hub==0.35.3
-redis==6.4.0
 slowapi==0.1.10
 
 pwdlib[argon2]

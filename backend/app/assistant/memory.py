@@ -1,12 +1,16 @@
-﻿"""Short-lived, citizen-scoped conversation context backed by Redis."""
+"""Short-lived, citizen-scoped conversation context stored in-process.
+
+No database schema changes are introduced for ephemeral chat continuity;
+records are bounded, TTL-expiring, and strictly namespaced per citizen ID.
+In multi-worker/multi-instance deployments, conversation state is scoped to
+the worker process handling the request.
+"""
 
 import json
 import logging
 import time
 from collections import OrderedDict
 from uuid import UUID
-
-from backend.app.db import redis_client as redis_store
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +56,7 @@ class ConversationStore:
     def _decode(cls, raw) -> dict:
         decoded = json.loads(raw)
 
-        # Backward compatibility: previous Redis format was a list.
+        # Backward compatibility for serialized turn lists.
         if isinstance(decoded, list):
             return {"summary": "", "turns": cls._clean(decoded)}
 
@@ -66,18 +70,6 @@ class ConversationStore:
 
     async def load_context(self, user_id: int, conversation_id: UUID) -> dict:
         key = self._key(user_id, conversation_id)
-        redis = redis_store.redis_client
-
-        if redis is not None:
-            try:
-                raw = await redis.get(key)
-                if raw:
-                    context = self._decode(raw)
-                    self._remember_local(key, context)
-                    return context
-            except Exception:
-                logger.warning("Assistant context read unavailable", exc_info=True)
-
         return self._load_local_context(key)
 
     async def load(self, user_id: int, conversation_id: UUID) -> list[dict[str, str]]:
@@ -95,17 +87,6 @@ class ConversationStore:
             "summary": self._clean_summary(summary),
             "turns": self._clean(turns),
         }
-        encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
-        redis = redis_store.redis_client
-
-        if redis is not None:
-            try:
-                await redis.set(key, encoded, ex=CONVERSATION_TTL_SECONDS)
-                self._remember_local(key, context)
-                return
-            except Exception:
-                logger.warning("Assistant context write unavailable", exc_info=True)
-
         self._remember_local(key, context)
 
     async def save(
@@ -141,11 +122,11 @@ class ConversationStore:
 
         self._local.move_to_end(key)
 
-        # Backward compatibility with legacy local entries containing a list.
         if isinstance(context, list):
             context = {"summary": "", "turns": context}
 
         if not isinstance(context, dict):
+            self._local.pop(key, None)
             return {"summary": "", "turns": []}
 
         return {
@@ -158,5 +139,3 @@ class ConversationStore:
 
 
 conversation_store = ConversationStore()
-
-

@@ -19,6 +19,7 @@
         @keyframes pulse-glow{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(1.1)}}
         .live-dot{animation:pulse-glow 2s infinite ease-in-out}
     </style>
+<link rel="stylesheet" href="/static/user/civix-assistant.css">
 </head>
 <body class="bg-navy-950 min-h-screen flex flex-col">
 <header class="sticky top-0 z-50 glass border-b border-white/10 px-4 sm:px-6 py-3 flex items-center justify-between">
@@ -148,11 +149,11 @@
     <!-- MATRICES -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="glass p-5 rounded-2xl space-y-4">
-            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category × Status</h3><p class="text-xs text-slate-400">Workflow distribution by category</p></div>
+            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category Ã— Status</h3><p class="text-xs text-slate-400">Workflow distribution by category</p></div>
             <div class="h-64 relative"><canvas id="catStatusStackedChart"></canvas></div>
         </div>
         <div class="glass p-5 rounded-2xl space-y-4">
-            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category × Priority</h3><p class="text-xs text-slate-400">Priority distribution by category</p></div>
+            <div><h3 class="text-sm font-bold text-white uppercase tracking-wider">Category Ã— Priority</h3><p class="text-xs text-slate-400">Priority distribution by category</p></div>
             <div class="h-64 relative"><canvas id="catPriorityStackedChart"></canvas></div>
         </div>
     </div>
@@ -368,7 +369,7 @@ function updateFilterChips(){
         label.textContent=selectedGeography.full_path || selectedGeography.name;
         const clear=document.createElement("button");
         clear.type="button";
-        clear.textContent="×";
+        clear.textContent="Ã—";
         clear.setAttribute("aria-label","Clear location filter");
         clear.onclick=()=>clearFilter("filter-location");
         chip.append(label,clear);
@@ -533,5 +534,6 @@ function generateColors(count){
 }
 function escapeHtml(v){const div=document.createElement("div");div.textContent=v??"";return div.innerHTML;}
 </script>
+<script src="/static/user/civix-assistant.js" defer></script>
 </body>
 </html>

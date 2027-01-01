@@ -1,10 +1,7 @@
 
-import json
 import logging
 
-import anyio
 from fastapi import APIRouter, Depends, HTTPException
-from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from backend.app.db.db import get_db
@@ -16,85 +13,16 @@ from backend.app.db.model import (
     Village,
     Department,
 )
-from backend.app.db import redis_client as redis_store
 
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
 
-CACHE_TTL = 3600
-CACHE_VERSION = "v2"
-
-
-async def _redis_set(redis, key: str, value: str):
-    await redis.set(key, value, ex=CACHE_TTL)
-
 
 def get_cached_data(cache_key: str, db_loader):
-    """
-    Read data from Redis first.
-    If Redis misses or fails, fetch data from PostgreSQL.
-    Cache the PostgreSQL result when Redis is available.
-    """
-
-    versioned_key = f"geo:{CACHE_VERSION}:{cache_key}"
-
-    redis = redis_store.redis_client
-
-    if redis is not None:
-        try:
-            cached_data = anyio.from_thread.run(
-                redis.get,
-                versioned_key,
-            )
-
-            # Check against None so an empty JSON list is also a valid cache hit.
-            if cached_data is not None:
-                try:
-                    return json.loads(cached_data)
-                except (json.JSONDecodeError, TypeError):
-                    logger.warning(
-                        "Invalid Redis cache for key: %s",
-                        versioned_key,
-                    )
-
-        except RedisError:
-            logger.exception(
-                "Redis read failed for key: %s",
-                versioned_key,
-            )
-        except RuntimeError:
-            logger.exception(
-                "Redis read execution failed for key: %s",
-                versioned_key,
-            )
-
-    # PostgreSQL fallback
-    data = db_loader()
-
-    if redis is not None:
-        try:
-            serialized_data = json.dumps(data)
-
-            anyio.from_thread.run(
-                _redis_set,
-                redis,
-                versioned_key,
-                serialized_data,
-            )
-
-        except RedisError:
-            logger.exception(
-                "Redis write failed for key: %s",
-                versioned_key,
-            )
-        except RuntimeError:
-            logger.exception(
-                "Redis write execution failed for key: %s",
-                versioned_key,
-            )
-
-    return data
+    """Load authoritative geography data directly from PostgreSQL."""
+    del cache_key
+    return db_loader()
 
 
 @router.get("/departments")

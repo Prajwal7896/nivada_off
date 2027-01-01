@@ -117,7 +117,7 @@ def make_waste_officer(db):
     return officer
 
 
-def make_request(admin_id=None, driver_id=None):
+def make_request(admin_id=None, driver_id=None, client_ip="testclient"):
     session = {}
     if admin_id is not None:
         session["admin_id"] = admin_id
@@ -134,7 +134,7 @@ def make_request(admin_id=None, driver_id=None):
         "query_string": b"",
         "headers": [],
         "server": ("testserver", 80),
-        "client": ("testclient", 1234),
+        "client": (client_ip, 1234),
         "session": session,
     })
 
@@ -215,7 +215,9 @@ def test_assign_driver_jurisdiction_rejects_invalid_selection(db, payload):
 
 @pytest.mark.parametrize("level", ["country", "state", "district", "taluka", "village"])
 def test_registration_saves_selected_jurisdiction_and_hierarchy(db, geography, level):
+    routes.limiter.reset()
     result = asyncio.run(routes.register_waste_driver(
+        request=make_request(client_ip=f"10.0.1.{list(geography).index(level) + 1}"),
         name="Register Test Driver",
         email=f"register-{level}@example.invalid",
         phone="9876543210",
@@ -243,7 +245,9 @@ def test_registration_saves_selected_jurisdiction_and_hierarchy(db, geography, l
 )
 def test_registration_rejects_invalid_jurisdiction_without_creating_driver(db, level, geography_id):
     with pytest.raises(HTTPException) as exc:
+        routes.limiter.reset()
         asyncio.run(routes.register_waste_driver(
+            request=make_request(client_ip=f"10.0.2.{abs(hash((level, geography_id))) % 200 + 1}"),
             name="Register Test Driver",
             email="register-invalid@example.invalid",
             phone="9876543210",
@@ -282,7 +286,8 @@ def test_driver_login_rejects_unapproved_accounts(db, status):
     driver = make_driver(db, status=status)
     driver.password = hash_password("correct-password")
     db.flush()
-    request = make_request()
+    routes.limiter.reset()
+    request = make_request(client_ip="10.0.3.1")
 
     with pytest.raises(HTTPException) as exc:
         routes.login_waste_driver(
@@ -300,7 +305,8 @@ def test_driver_login_sets_driver_only_session_when_approved(db):
     driver = make_driver(db, status="approved")
     driver.password = hash_password("correct-password")
     db.flush()
-    request = make_request(admin_id=12345)
+    routes.limiter.reset()
+    request = make_request(admin_id=12345, client_ip="10.0.3.2")
 
     response = routes.login_waste_driver(
         request=request,
@@ -311,6 +317,54 @@ def test_driver_login_sets_driver_only_session_when_approved(db):
 
     assert response.status_code == 303
     assert request.session == {"driver_id": driver.id}
+
+
+def test_driver_auth_endpoints_are_rate_limited(db):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from slowapi import _rate_limit_exceeded_handler
+    from slowapi.errors import RateLimitExceeded
+    from backend.app.db.db import get_db
+
+    routes.limiter.reset()
+    test_app = FastAPI()
+    test_app.state.limiter = routes.limiter
+    test_app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    test_app.include_router(routes.router)
+    test_app.dependency_overrides[get_db] = lambda: db
+
+    client = TestClient(test_app)
+    try:
+        login_statuses = [
+            client.post(
+                "/waste/driver/login",
+                data={"email": "nobody@example.invalid", "password": "wrong-password"},
+            ).status_code
+            for _ in range(6)
+        ]
+        assert login_statuses[:5] == [401, 401, 401, 401, 401]
+        assert login_statuses[5] == 429
+
+        routes.limiter.reset()
+        register_statuses = [
+            client.post(
+                "/waste/driver/register",
+                data={
+                    "name": "Rate Limited Driver",
+                    "email": "ratelimit@example.invalid",
+                    "phone": "9876543210",
+                    "password": "correct-horse-battery",
+                    "confirm_password": "correct-horse-battery",
+                    "jurisdiction_level": "",
+                    "jurisdiction_id": "",
+                },
+            ).status_code
+            for _ in range(6)
+        ]
+        assert register_statuses[:5] == [400, 400, 400, 400, 400]
+        assert register_statuses[5] == 429
+    finally:
+        routes.limiter.reset()
 
 
 def test_driver_logout_clears_session():

@@ -3,6 +3,7 @@ import asyncio
 import logging
 import os
 import re
+import signal
 import time
 import socket
 from datetime import datetime
@@ -26,8 +27,6 @@ from backend.app.healthcare.capability_matching import (
 )
 from backend.app.services.jurisdiction_eligibility import eligible_officers_for_complaint
 
-from backend.app.db.redis_client import connect_redis, close_redis
-from backend.app.db.cache import invalidate_complaint_cache_async
 from backend.app.complaint.ai_queue import (
     claim_next_job,
     retry_or_fail_job,
@@ -586,15 +585,60 @@ def process_job(job_data: dict) -> bool:
         return False
 
 
-async def run_worker():
+def _register_shutdown_handlers(loop: asyncio.AbstractEventLoop, stop_event: asyncio.Event):
+    """Register SIGINT/SIGTERM handlers that trigger graceful drain-and-exit."""
+    registered = []
+    previous_handlers = {}
+
+    def request_shutdown(signum=None):
+        logger.info("Shutdown signal received (%s); draining worker loop", signum)
+        stop_event.set()
+
+    for name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, name, None)
+        if sig is None:
+            continue
+        try:
+            loop.add_signal_handler(sig, request_shutdown, sig)
+            registered.append(("loop", sig))
+        except (NotImplementedError, RuntimeError, ValueError):
+            try:
+                previous_handlers[sig] = signal.getsignal(sig)
+
+                def _threadsafe_handler(signum, frame):
+                    loop.call_soon_threadsafe(request_shutdown, signum)
+
+                signal.signal(sig, _threadsafe_handler)
+                registered.append(("signal", sig))
+            except (ValueError, OSError):
+                logger.debug("Could not install signal handler for %s", name)
+
+    def cleanup():
+        for mode, sig in registered:
+            try:
+                if mode == "loop":
+                    loop.remove_signal_handler(sig)
+                elif sig in previous_handlers:
+                    signal.signal(sig, previous_handlers[sig])
+            except (NotImplementedError, RuntimeError, ValueError, OSError):
+                pass
+
+    return cleanup
+
+
+async def _sleep_or_stop(stop_event: asyncio.Event, timeout: float) -> None:
     try:
-        redis_connected = await connect_redis()
-        if not redis_connected:
-            logger.warning(
-                "Redis unavailable; worker will continue without cache invalidation"
-            )
-    except Exception:
-        logger.exception("Redis connection failed; continuing without Redis")
+        await asyncio.wait_for(stop_event.wait(), timeout=timeout)
+    except asyncio.TimeoutError:
+        pass
+
+
+async def run_worker(stop_event: asyncio.Event | None = None):
+    if stop_event is None:
+        stop_event = asyncio.Event()
+
+    loop = asyncio.get_running_loop()
+    cleanup_signals = _register_shutdown_handlers(loop, stop_event)
 
     logger.info("NIVADA AI worker started: %s", WORKER_ID)
 
@@ -606,7 +650,7 @@ async def run_worker():
 
         last_heartbeat = time.monotonic()
 
-        while True:
+        while not stop_event.is_set():
             if time.monotonic() - last_heartbeat >= 15:
                 try:
                     await asyncio.to_thread(update_worker_heartbeat)
@@ -626,11 +670,11 @@ async def run_worker():
                     )
                 except Exception:
                     logger.exception("Could not record worker database error")
-                await asyncio.sleep(5)
+                await _sleep_or_stop(stop_event, 5)
                 continue
 
             if job is None:
-                await asyncio.sleep(POLL_INTERVAL_SECONDS)
+                await _sleep_or_stop(stop_event, POLL_INTERVAL_SECONDS)
                 continue
 
             try:
@@ -646,7 +690,7 @@ async def run_worker():
                     )
                 except Exception:
                     logger.exception("Could not record worker processing error")
-                await asyncio.sleep(5)
+                await _sleep_or_stop(stop_event, 5)
                 continue
 
             if success:
@@ -656,13 +700,6 @@ async def run_worker():
                     )
                 except Exception:
                     logger.exception("Could not record successful worker job")
-
-                try:
-                    await invalidate_complaint_cache_async()
-                except Exception:
-                    logger.exception(
-                        "Cache invalidation failed; worker will continue"
-                    )
             else:
                 try:
                     await asyncio.to_thread(
@@ -677,17 +714,14 @@ async def run_worker():
         raise
 
     finally:
+        cleanup_signals()
+
         try:
             await asyncio.to_thread(
                 update_worker_heartbeat, status="stopped"
             )
         except Exception:
             logger.exception("Could not mark worker as stopped")
-
-        try:
-            await close_redis()
-        except Exception:
-            logger.exception("Redis shutdown failed")
 
         logger.info("NIVADA AI worker stopped")
 

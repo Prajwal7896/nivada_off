@@ -1,0 +1,424 @@
+﻿/* CIVIX 3D floating assistant launcher */
+#civix-assistant-launcher {
+    position: fixed;
+    right: 22px;
+    bottom: 18px;
+    z-index: 99990;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 112px;
+    min-height: 118px;
+    padding: 5px;
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    color: #e0faff;
+    font: 600 12px/1.2 system-ui,sans-serif;
+    cursor: pointer;
+    isolation: isolate;
+    transition: transform .25s ease, filter .25s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#civix-assistant-launcher:hover {
+    transform: translateY(-4px);
+    filter: drop-shadow(0 0 16px rgba(0,229,255,.45));
+}
+#civix-assistant-launcher:focus-visible {
+    outline: 2px solid #67e8f9;
+    outline-offset: 4px;
+}
+.civix-orb-canvas-wrap {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 104px;
+    height: 96px;
+    overflow: visible;
+    pointer-events: none;
+}
+.civix-orb-canvas-wrap canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+.civix-orb-fallback {
+    position: absolute;
+    width: 66px;
+    height: 66px;
+    border: 2px solid rgba(103,232,249,.85);
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 35% 28%,rgba(255,255,255,.95),transparent 13%),
+        radial-gradient(circle at 40% 35%,#67e8f9 0%,#2563eb 38%,#6d28d9 72%,#111827 100%);
+    box-shadow:
+        0 0 15px rgba(34,211,238,.65),
+        0 0 38px rgba(109,40,217,.45),
+        inset -8px -9px 18px rgba(15,23,42,.55);
+    animation: civix-fallback-float 3s ease-in-out infinite;
+}
+.civix-launcher-label {
+    position: relative;
+    z-index: 2;
+    padding: 5px 12px;
+    border: 1px solid rgba(103,232,249,.3);
+    border-radius: 999px;
+    background: rgba(8,15,35,.88);
+    color: #cffafe;
+    font-size: 11px;
+    letter-spacing: .35px;
+    box-shadow: 0 3px 15px rgba(0,0,0,.3);
+}
+#civix-assistant-launcher[data-state="listening"] .civix-launcher-label,
+#civix-assistant-launcher[data-state="thinking"] .civix-launcher-label {
+    border-color: rgba(103,232,249,.75);
+    box-shadow: 0 0 15px rgba(34,211,238,.25);
+}
+#civix-assistant-launcher.is-active { display: none; }
+
+@keyframes civix-fallback-float {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-5px) scale(1.045); }
+}
+
+#civix-assistant-panel {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    width: min(390px,calc(100vw - 30px));
+    height: min(570px,calc(100dvh - 45px));
+    overflow: hidden;
+    border: 1px solid rgba(148,163,184,.25);
+    border-radius: 19px;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: system-ui,-apple-system,sans-serif;
+    box-shadow: 0 22px 75px rgba(0,0,0,.4);
+    animation: civix-assistant-enter .22s ease-out;
+}
+#civix-assistant-panel[hidden] { display: none; }
+#civix-assistant-panel.is-minimized {
+    height: auto;
+}
+#civix-assistant-panel.is-minimized .civix-assistant-body {
+    display: none;
+}
+@keyframes civix-assistant-enter {
+    from { opacity: 0; transform: translateY(15px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.civix-assistant-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: 15px 17px;
+    background: linear-gradient(115deg,#1d4ed8,#5b21b6);
+}
+.civix-assistant-brand { display: flex; align-items: center; gap: 11px; }
+.civix-assistant-avatar {
+    display: grid;
+    place-items: center;
+    width: 39px;
+    height: 39px;
+    border-radius: 13px;
+    background: rgba(255,255,255,.18);
+    font-size: 22px;
+}
+.civix-assistant-title { font-size: 15px; font-weight: 700; color: white; }
+.civix-assistant-subtitle {
+    margin-top: 3px;
+    color: #dbeafe;
+    font-size: 11px;
+}
+.civix-status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: #4ade80;
+}
+.civix-assistant-controls { display: flex; gap: 7px; }
+.civix-assistant-controls button {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255,255,255,.15);
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+}
+.civix-assistant-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 15px;
+}
+.civix-assistant-welcome {
+    flex-shrink: 0;
+    padding: 12px;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    background: #172554;
+}
+.civix-assistant-welcome strong { font-size: 14px; color: white; }
+.civix-assistant-welcome p {
+    margin: 5px 0 0;
+    color: #cbd5e1;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.civix-assistant-messages {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 11px;
+    min-height: 80px;
+    margin: 13px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.civix-message {
+    max-width: 88%;
+    padding: 10px 12px;
+    border-radius: 13px;
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.civix-message-user {
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+    background: #2563eb;
+    color: white;
+}
+.civix-message-assistant {
+    align-self: flex-start;
+    border: 1px solid #334155;
+    border-bottom-left-radius: 4px;
+    background: #1e293b;
+    color: #e2e8f0;
+}
+.civix-message-thinking {
+    align-self: flex-start;
+    background: #1e293b;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.civix-assistant-error {
+    margin-bottom: 9px;
+    padding: 9px 11px;
+    border: 1px solid #7f1d1d;
+    border-radius: 9px;
+    background: #450a0a;
+    color: #fecaca;
+    font-size: 12px;
+}
+.civix-assistant-error[hidden] { display: none; }
+.civix-assistant-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 8px;
+    border: 1px solid #475569;
+    border-radius: 13px;
+    background: #1e293b;
+}
+.civix-assistant-form textarea {
+    flex: 1;
+    min-width: 0;
+    max-height: 100px;
+    resize: vertical;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: white;
+    font: 13px/1.5 system-ui,sans-serif;
+}
+.civix-assistant-form textarea::placeholder { color: #94a3b8; }
+.civix-assistant-form button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 10px;
+    background: #2563eb;
+    color: white;
+    font-size: 19px;
+    cursor: pointer;
+}
+.civix-assistant-form button:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+.civix-assistant-footer {
+    padding-top: 9px;
+    color: #64748b;
+    text-align: center;
+    font-size: 10px;
+}
+@media(max-width:600px) {
+    #civix-assistant-launcher {
+        right: 9px;
+        bottom: 8px;
+        width: 96px;
+        min-height: 105px;
+    }
+    .civix-orb-canvas-wrap {
+        width: 92px;
+        height: 84px;
+    }
+    #civix-assistant-panel {
+        right: 8px;
+        bottom: 8px;
+        width: calc(100vw - 16px);
+        height: min(620px,calc(100dvh - 16px));
+        border-radius: 16px;
+    }
+}
+/* CIVIX voice controls */
+.civix-voice-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    flex-shrink: 0;
+    margin-bottom: 9px;
+}
+
+.civix-voice-language {
+    min-width: 95px;
+    padding: 8px;
+    border: 1px solid #475569;
+    border-radius: 9px;
+    background: #1e293b;
+    color: #e2e8f0;
+    font: 12px system-ui, sans-serif;
+}
+
+.civix-mic-button,
+.civix-speech-toggle {
+    padding: 8px 10px;
+    border: 1px solid #475569;
+    border-radius: 9px;
+    background: #1e293b;
+    color: #e2e8f0;
+    font: 12px system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.civix-speech-toggle[aria-pressed="true"] {
+    border-color: #2563eb;
+    background: #1d4ed8;
+    color: white;
+}
+
+.civix-mic-button.is-listening {
+    border-color: #ef4444;
+    background: #991b1b;
+    color: white;
+    animation: civix-mic-pulse 1s infinite;
+}
+
+.civix-listening-indicator {
+    color: #4ade80;
+    font-size: 11px;
+    animation: civix-listening-pulse 1s infinite;
+}
+
+.civix-listening-indicator[hidden] {
+    display: none;
+}
+
+@keyframes civix-mic-pulse {
+    50% { opacity: .55; }
+}
+
+@keyframes civix-listening-pulse {
+    50% { opacity: .4; }
+}
+/* Structured complaint response */
+.civix-message-assistant.civix-complaint-card {
+    width: 94%;
+    max-width: 94%;
+    padding: 15px;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    background: #172334;
+    white-space: normal;
+}
+
+.civix-complaint-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.civix-complaint-heading {
+    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.civix-complaint-status {
+    padding: 4px 9px;
+    border-radius: 20px;
+    background: #713f12;
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.civix-complaint-id {
+    margin-top: 9px;
+    color: #93c5fd;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.civix-complaint-divider {
+    height: 1px;
+    margin: 13px 0;
+    background: #334155;
+}
+
+.civix-complaint-details {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.civix-complaint-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.civix-complaint-label {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.civix-complaint-value {
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+    max-width: 65%;
+}

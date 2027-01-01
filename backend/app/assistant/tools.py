@@ -1,4 +1,4 @@
-import json
+﻿import json
 import logging
 from typing import Any
 
@@ -122,7 +122,7 @@ def _complaint_summary(item: dict[str, Any]) -> dict[str, Any]:
         "category": item.get("category"),
         "status": item.get("status"),
         "priority": item.get("priority"),
-        "submitted_date": _date(item.get("submitted_date")),
+        "submitted_date": _date(item.get("submitted_date") or item.get("timestamp")),
     }
 
 
@@ -147,6 +147,13 @@ def _get_complaint(user_id: int, complaint_id: int) -> dict[str, Any]:
             "ai_status": item.get("ai_status"),
             "water_subtype": item.get("water_subtype"),
             "electricity_subtype": item.get("electricity_subtype"),
+            "electricity_subtype_status": item.get("electricity_subtype_status"),
+            "electricity_review_required": item.get("electricity_review_required"),
+            "electricity_review_reason": item.get("electricity_review_reason"),
+            "waste_location_type": item.get("waste_location_type"),
+            "waste_subtype": item.get("waste_subtype"),
+            "waste_subtype_status": item.get("waste_subtype_status"),
+            "healthcare_status": item.get("healthcare_status"),
         })
         return {"found": True, "complaint": result}
     finally:
@@ -344,7 +351,7 @@ def build_citizen_tools(user_id: int) -> list[StructuredTool]:
         ),
         StructuredTool.from_function(
             name="get_my_complaint",
-            description="Read the details and current status of one complaint owned by the authenticated citizen.",
+            description="Read details and current status of one complaint owned by the authenticated citizen. If the citizen gives a complaint number such as CMP-000196, extract its numeric ID (196) and pass that integer as complaint_id. Never guess an ID.",
             coroutine=get_my_complaint,
             args_schema=ComplaintDetailInput,
         ),

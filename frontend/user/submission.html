@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -456,6 +456,7 @@
         }
 
 </style>
+<link rel="stylesheet" href="/static/user/civix-assistant.css">
 </head>
 <body class="bg-nivada-bg text-slate-100 font-sans min-h-screen relative overflow-x-hidden selection:bg-sky-500 selection:text-white">
 
@@ -1174,6 +1175,12 @@ let voiceLastError = "";
         console.error("Microphone error details:", error.message);
     }
 }
+
+window.addEventListener("pagehide", () => {
+    if (isVoiceListening && speechRecognition) {
+        speechRecognition.abort();
+    }
+});
 
 function validateDescription(value) {
             const trimmed = value.trim();
@@ -2186,7 +2193,7 @@ function validateDescription(value) {
                 }
 
                 message.textContent =
-                    `${hospitals.length} eligible hospital(s) found for ${data.profession} â€” ${data.service}.`;
+                    `${hospitals.length} eligible hospital(s) found for ${data.profession} Ã¢â‚¬â€ ${data.service}.`;
 
                 let map = null;
                 const markers = new Map();
@@ -2285,7 +2292,7 @@ function validateDescription(value) {
                         : `${Number(hospital.distance_km).toFixed(1)} km away`;
 
                     details.textContent =
-                        `${hospital.service} Â· ${rating} Â· ${distance}`;
+                        `${hospital.service} Ã‚Â· ${rating} Ã‚Â· ${distance}`;
 
                     const selectButton = document.createElement("button");
                     selectButton.type = "button";
@@ -3002,6 +3009,7 @@ function validateDescription(value) {
     })();
     </script>
 
+<script src="/static/user/civix-assistant.js" defer></script>
 </body>
 </html>
 

@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 logger = logging.getLogger(__name__)
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
@@ -131,6 +131,9 @@ def get_user_complaints(
             "description": complaint.complaint_text,
             "category": category_name,
         "water_subtype": complaint.water_subtype,
+            "waste_location_type": complaint.waste_location_type,
+            "waste_subtype": complaint.waste_subtype,
+            "waste_subtype_status": complaint.waste_subtype_status,
             "electricity_subtype": complaint.electricity_subtype,
             "electricity_subtype_status": complaint.electricity_subtype_status,
             "electricity_review_required": complaint.electricity_review_required,
@@ -238,6 +241,9 @@ def get_complaint(
         "description": complaint.complaint_text,
         "category": category_name,
         "water_subtype": complaint.water_subtype,
+            "waste_location_type": complaint.waste_location_type,
+            "waste_subtype": complaint.waste_subtype,
+            "waste_subtype_status": complaint.waste_subtype_status,
             "electricity_subtype": complaint.electricity_subtype,
             "electricity_subtype_status": complaint.electricity_subtype_status,
             "electricity_review_required": complaint.electricity_review_required,
